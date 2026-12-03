@@ -450,6 +450,7 @@ body {
   left: 0;
   right: 0;
   visibility: hidden;
+  font-family: var(--default-font-family);
   font-size: 0.8rem;
   line-height: 1.45;
   white-space: normal;
