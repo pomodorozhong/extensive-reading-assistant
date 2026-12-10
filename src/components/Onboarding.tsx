@@ -163,7 +163,7 @@ const STEPS: Step[] = [
   },
   {
     title: 'Tap a word you don’t know',
-    body: 'Tap any word to see its meaning. The story stays right where you were reading.',
+    body: 'Tap any word to save it, and tap it again if you didn’t mean to. Switch on Review mode to see the meanings of the words you saved.',
     scene: LookupScene,
   },
   {

@@ -1,6 +1,6 @@
 # Mockup from 美幸, 2026-11
 
-Design reference only: nothing here is implemented in the app.
+Design reference. Story View follows its reader page: the reading toolbar, tapping to save words, and Reading and Review modes. The rest is not implemented.
 
 [`extensive-reading-prototype.html`](extensive-reading-prototype.html) is an interactive prototype from the designer, 美幸, received on 2026-11-13. To try it, download the file and open it in a browser. It needs no Gemini key: story generation and the API key setup are simulated, every story shows the same sample text, and saved stories, history, and words are kept in `localStorage` under `tw-` keys.
 
@@ -16,7 +16,7 @@ Ignore the **New Story** home screen and its **Advanced options** dialog. The te
 
 ## Differences from the current app
 
-- Story View has no text size or font controls.
-- In the app, tapping a word opens its meaning in a Dictionary card or note, and **Save** tracks it. In the prototype, tapping a word collects it in the panel, and its meaning is shown only in Review mode.
+- The app's Story View adds an **Exam** button to the Vocabulary card and the bottom bar, and in Review mode a tap also shows the word's meaning. The prototype's **Save story** button is not part of the app.
+- The app keeps its earlier look; none of the prototype's styling is built yet.
 - My Stories lists only saved stories; generated stories that were never saved are not kept.
 - The app's reading level check asks which words the reader knows. The prototype's check asks six multiple-choice questions about short passages instead.

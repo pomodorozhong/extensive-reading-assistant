@@ -397,10 +397,27 @@ body {
   padding-bottom: 4px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.reading-toolbar {
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
 .story-body {
   position: relative;
   max-width: 65ch;
-  font-size: 1.125rem;
+  padding-top: var(--space-4);
   line-height: 1.85;
   white-space: pre-wrap;
 }
@@ -445,47 +462,9 @@ body {
   outline-offset: 1px;
 }
 
-.inline-gloss {
-  position: absolute;
-  left: 0;
-  right: 0;
-  visibility: hidden;
-  font-family: var(--default-font-family);
-  font-size: 0.8rem;
-  line-height: 1.45;
-  white-space: normal;
-  color: var(--gray-11);
-  overflow-wrap: anywhere;
-}
-
-/* Two lines of note text; see tallNoteIndex in StoryView. */
-.inline-gloss-tall {
-  min-height: 2.9em;
-}
-
-/* Radix spinners are blocks, which would push "Looking up…" onto lines of its own. */
-.inline-gloss-body .rt-Spinner,
-.glossary-definition .rt-Spinner {
-  display: inline-block;
-  vertical-align: -0.1em;
-}
-
-.story-note-space {
-  display: inline-block;
-  width: 0;
-  vertical-align: top;
-  pointer-events: none;
-}
-
-.inline-gloss-word {
-  font-weight: 500;
-}
-
-.inline-gloss-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.75em;
-  margin-left: 0.75em;
+/* The word whose meaning is shown (Review mode) is underlined in blue. */
+.story-word.active {
+  box-shadow: inset 0 -2px 0 var(--blue-9);
 }
 
 .gloss-action {
@@ -500,10 +479,6 @@ body {
   cursor: pointer;
 }
 
-.gloss-action-placeholder {
-  visibility: hidden;
-}
-
 .gloss-action:hover {
   color: var(--gray-12);
 }
@@ -513,12 +488,6 @@ body {
   outline-offset: 2px;
 }
 
-/* The word whose meaning is shown is underlined in blue, whether or not it is marked. */
-.story-word.active {
-  box-shadow: inset 0 -2px 0 var(--blue-9);
-}
-
-/* Below 941px: the story, then the finishing cards; the word list lives in the bottom bar's sheet. */
 .story-layout {
   display: flex;
   flex-direction: column;
@@ -526,44 +495,19 @@ body {
 }
 
 .story-main {
-  display: contents;
-}
-
-.story-body {
-  order: 1;
-}
-
-.story-side {
-  order: 2;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  min-width: 0;
 }
 
-.story-after {
-  order: 3;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.glossary {
-  max-width: 65ch;
-}
-
-/* Wide screens: the side panel sits beside the story and stays in view while reading. */
+/* Wide screens: the Vocabulary card sits beside the story and stays in view while reading. */
 @media (min-width: 941px) {
   .story-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 274px;
-    gap: 34px;
-    align-items: start;
-  }
-
-  .story-main {
-    display: flex;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr) 300px;
     gap: var(--space-4);
+    align-items: start;
   }
 
   .story-side {
@@ -572,24 +516,36 @@ body {
     max-height: calc(100vh - 96px);
     overflow-y: auto;
   }
-
-  .story-side .glossary {
-    max-width: none;
-  }
 }
 
-.side-dictionary {
+/* Margins, not a flex gap, so the meaning area adds no space while it is empty (Reading mode). */
+.vocab-card > :not(:first-child):not(:empty) {
+  margin-top: var(--space-3);
+}
+
+.vocab-status {
+  padding-top: var(--space-3);
+  border-top: 1px solid #f3f4f6;
+}
+
+.vocab-exam {
+  padding-top: var(--space-3);
+  border-top: 1px solid #f3f4f6;
+}
+
+.vocab-exam .rt-Button {
+  width: 100%;
+}
+
+/* The shown word and its meaning. */
+.word-dictionary {
   position: relative;
-  flex-shrink: 0;
+  padding: var(--space-3);
+  border-radius: 8px;
+  background: var(--accent-a2);
 }
 
-.side-eyebrow {
-  color: var(--accent-11);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.side-dictionary-close {
+.word-dictionary-close {
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
@@ -605,26 +561,27 @@ body {
   cursor: pointer;
 }
 
-.side-dictionary-close:hover {
+.word-dictionary-close:hover {
   background: var(--gray-a3);
   color: var(--gray-12);
 }
 
-.side-dictionary-close:focus-visible {
+.word-dictionary-close:focus-visible {
   outline: 2px solid var(--accent-9);
   outline-offset: 2px;
 }
 
-.side-dictionary-word {
+.word-dictionary-word {
   padding-right: 28px;
   overflow-wrap: anywhere;
 }
 
-.side-dictionary-body {
+.word-dictionary-body {
   overflow-wrap: anywhere;
 }
 
-.side-dictionary-body .rt-Spinner {
+.word-dictionary-body .rt-Spinner,
+.glossary-definition .rt-Spinner {
   display: inline-block;
   vertical-align: -0.1em;
 }
@@ -656,64 +613,54 @@ body {
   color: var(--gray-11);
 }
 
-/* Reading mode: the meaning stays in place, each line covered by a grey bar. */
-.glossary-definition.is-hidden > span {
-  color: transparent;
-  background: var(--gray-a4);
-  border-radius: 4px;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  user-select: none;
+/* A row in the word list; in the Vocabulary card, the shown word's row is highlighted instead of a meaning box. */
+.word-row {
+  margin: 0 calc(-1 * var(--space-2));
+  padding: var(--space-2);
+  border-radius: 8px;
 }
 
-.glossary-definition.is-hidden .rt-Spinner {
-  visibility: hidden;
+.word-row.is-active {
+  background: var(--accent-a3);
 }
 
-.glossary-unsave-hidden {
-  visibility: hidden;
-}
-
-/* The two mode lines share one grid cell, so the card's line count never changes. */
-.glossary-mode-text {
-  display: grid;
-}
-
-.glossary-mode-text > span {
-  grid-area: 1 / 1;
-}
-
-.glossary-mode-text > .is-off {
-  visibility: hidden;
-}
-
-/* Narrow screens: reading progress and Review words stay at the bottom of the screen. */
+/* Narrow screens: the dictionary, reading progress, Review words and Exam stay at the bottom of the screen. */
 .story-page-with-bar {
   padding-bottom: 72px;
 }
 
-.story-bottom-bar {
+.story-bottom {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 10;
+  border-top: 1px solid var(--gray-a5);
+  background: var(--color-panel-solid);
+}
+
+.story-bottom .word-dictionary {
+  max-height: 40vh;
+  overflow-y: auto;
+  margin: var(--space-3) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+
+.story-bottom-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   padding: 10px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
-  border-top: 1px solid var(--gray-a5);
-  background: var(--color-panel-solid);
 }
 
 .story-bottom-progress {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1;
   min-width: 0;
-  width: 11rem;
+  max-width: 11rem;
 }
 
 /* The word list opens as a sheet from the bottom of the screen. */
@@ -780,10 +727,6 @@ body {
 
   .nav-menu-btn {
     display: inline-flex;
-  }
-
-  .story-body {
-    font-size: 1.05rem;
   }
 }
 
