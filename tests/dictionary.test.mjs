@@ -229,6 +229,13 @@ test('a part of speech the learner list does not give a word leaves its learner 
   await assertResolves('addressed', 'address@v', { partOfSpeech: 'v' })
 })
 
+// WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,
+// means the English one.
+test('the learner list can choose a name\'s entry', async () => {
+  const result = await lookupDefinition('Manchester', loadBundled)
+  assert.ok(result.ok && /England/.test(result.text), result.text)
+})
+
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {
   assert.deepEqual(dictionaryForms('saw').slice(0, 2), ['see', 'saw'])
   assert.equal(dictionaryForms('met')[0], 'met')

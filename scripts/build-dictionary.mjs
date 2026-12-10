@@ -175,6 +175,12 @@ function learnerGloss(word, entry) {
   return gloss
 }
 for (const [word, [entry]] of learnerSenses) {
+  // A capitalized key sets a name's entry: "Manchester" is the English city, not WordNet's first
+  // sense, the city in New Hampshire.
+  if (word !== word.toLowerCase()) {
+    addEntry(word.toLowerCase(), word, learnerGloss(word.toLowerCase(), entry))
+    continue
+  }
   ordinary.set(word, { gloss: learnerGloss(word, entry), pos: entry.pos })
 }
 
