@@ -5,6 +5,7 @@ import {
   backupFileName, buildBackup, describeBackup, isEmptyImport, parseBackup, planImport,
   type Backup, type ImportSummary,
 } from '../lib/backup'
+import { requestPersistentStorage } from '../lib/persistent-storage'
 import { DEFAULT_SETTINGS, loadLibrary, loadSettings, saveLibrary } from '../lib/storage'
 
 function count(n: number, one: string, many = `${one}s`): string {
@@ -49,6 +50,7 @@ export function BackupSection() {
 
   function handleExport() {
     setMessage(null)
+    requestPersistentStorage()
     const exportedAt = new Date().toISOString()
     const backup = buildBackup(loadLibrary(), loadSettings(), exportedAt)
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
@@ -85,6 +87,7 @@ export function BackupSection() {
       setMessage({ text: 'The import could not be saved, perhaps because browser storage is full. Nothing was changed.', error: true })
       return
     }
+    requestPersistentStorage()
     setPreview(null)
     setMessage({ text: `Imported. ${summaryLines(plan.summary).join('; ')}.`, error: false })
   }

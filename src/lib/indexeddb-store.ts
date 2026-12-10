@@ -107,17 +107,6 @@ async function readAll(db: IDBDatabase): Promise<{ stories: StoryRecord[]; vocab
   return { stories, vocabulary }
 }
 
-/** Ask the browser not to clear the library under storage pressure; it may decide without asking. */
-let persistRequested = false
-function requestPersistence(): void {
-  if (persistRequested) return
-  persistRequested = true
-  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
-  if (!storage?.persist || !storage.persisted) return
-  storage.persisted().then((persisted) => (persisted ? undefined : storage.persist()), () => undefined)
-    .catch(() => undefined)
-}
-
 class IndexedDbStore implements LibraryStore {
   private stories!: StoryRecord[]
   private vocabulary!: WordRecord[]
@@ -234,7 +223,6 @@ class IndexedDbStore implements LibraryStore {
     if (next.vocabulary) this.vocabulary = next.vocabulary
     this.storyJson = storyJson
     this.wordJson = wordJson
-    requestPersistence()
     try {
       await done(tx)
     } catch (error) {
