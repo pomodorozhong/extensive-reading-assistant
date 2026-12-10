@@ -27,3 +27,5 @@ jobs:
       - run: npm run test:level-check
       - run: npm run test:exam
       - run: npm run test:onboarding
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
