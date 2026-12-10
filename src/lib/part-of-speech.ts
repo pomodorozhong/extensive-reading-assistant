@@ -15,7 +15,8 @@ type TermInfo = { tags: string[]; first: boolean; afterDeterminer: boolean; befo
 // compromise's tag for a word in its sentence, in the order checked: "had a break" is a noun,
 // "the committee needs to" a verb. Grammar words get no part of speech, and nor do other names.
 function partOfSpeech(tags: string[]): PartOfSpeech | undefined {
-  if (tags.includes('Person')) return 'name'
+  // A title such as "Mrs." or "Dr." is tagged as part of a person's name but has its own meaning.
+  if (tags.includes('Person') && !tags.includes('Honorific')) return 'name'
   if (tags.includes('ProperNoun') || tags.includes('Pronoun')) return undefined
   if (tags.includes('Verb')) return 'v'
   if (tags.includes('Adjective')) return 'a'

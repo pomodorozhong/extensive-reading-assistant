@@ -244,6 +244,10 @@ test('characters\' names in a story are tagged as names', () => {
   for (const name of ['Max', 'Sam', 'Elena']) assert.equal(tags[name], 'name', name)
   for (const word of ['Italy', 'Internet']) assert.notEqual(tags[word], 'name', word)
   assert.equal(tagged('Leo sat alone. "Who is there?" Leo asked.').Leo, 'name')
+  // A title before a name keeps its own meaning.
+  const titled = tagged('When Maya showed Mrs. Chen the note, Dr. Lee smiled.')
+  assert.equal(titled.Chen, 'name')
+  for (const title of ['Mrs', 'Dr']) assert.notEqual(titled[title], 'name', title)
 })
 
 test('a name is shown as a name only when the story never writes it in lowercase', async () => {
