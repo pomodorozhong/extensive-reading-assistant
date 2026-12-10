@@ -272,6 +272,7 @@
   "test": [{"pos": "n", "sense": 3}],
   "text": [{"pos": "n", "sense": 1}],
   "thing": [{"pos": "n", "gloss": "an object, an idea, or an event, used when you do not need to name it exactly"}],
+  "things": [{"pos": "n", "gloss": "objects, ideas, or events, used when you do not need to name them exactly"}],
   "third": [{"pos": "a", "sense": 1}],
   "tidy": [{"pos": "a", "sense": 1}],
   "tiger": [{"pos": "n", "sense": 2}],
