@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { dictionaryForms, lookupDefinition } from '../src/lib/dictionary.ts'
+import { GRAMMAR_WORDS } from '../src/lib/grammar-words.ts'
 
 // The npm script rebuilds these shards from the bundled WordNet data before the tests run.
 const shards = new Map()
@@ -118,6 +119,28 @@ test('a word whose best sense is a name keeps its ordinary sense too', async () 
   await assertResolves('august', 'August')
   await assertResolves('august', 'august', { mayBeName: false })
   assert.notEqual(await gloss('august'), await gloss('August'))
+})
+
+// WordNet's fallbacks sent these to unrelated entries: "his" to "hi", "me" to Maine, "can" to
+// preserving food in a can, "its" to "it".
+test('grammar words show their learner gloss before any other form', async () => {
+  for (const word of ['his', 'its', 'me', 'us', 'can', 'could', 'will', 'may', 'who', 'is', 'been']) {
+    assert.deepEqual(await lookupDefinition(word, loadBundled), { ok: true, text: GRAMMAR_WORDS[word] }, word)
+  }
+})
+
+test('grammar words with no WordNet entry are found, whatever their case or apostrophe', async () => {
+  const noShards = () => Promise.reject(new Error('no shard should be loaded'))
+  for (const [word, key] of [['my', 'my'], ['That', 'that'], ['for', 'for'], ['Who’s', "who's"], ['isn’t', "isn't"], ["Don't", "don't"]]) {
+    assert.deepEqual(await lookupDefinition(word, noShards), { ok: true, text: GRAMMAR_WORDS[key] }, word)
+  }
+})
+
+test('grammar glosses are keyed by the lowercase spelling with a straight apostrophe', () => {
+  for (const [key, gloss] of Object.entries(GRAMMAR_WORDS)) {
+    assert.match(key, /^[a-z]+(?:'[a-z]+)?$/, key)
+    assert.match(gloss, /^[A-Z"].*[.!?]\)?$/, key)
+  }
 })
 
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {
