@@ -214,11 +214,11 @@ export function NewStory() {
       return
     }
 
-    saveAndOpen(createGeneratedStory(result, submitted))
+    await saveAndOpen(createGeneratedStory(result, submitted))
   }
 
-  function saveAndOpen(story: Story) {
-    if (!trySaveNewStory(story)) {
+  async function saveAndOpen(story: Story) {
+    if (!(await trySaveNewStory(story))) {
       setUnsavedStory(story)
       setError(null)
       return
@@ -280,7 +280,7 @@ export function NewStory() {
               </Callout.Root>
             </div>
             <Flex wrap="wrap" gap="2" mb="3">
-              <Button type="button" onClick={() => saveAndOpen(unsavedStory)}>
+              <Button type="button" onClick={() => void saveAndOpen(unsavedStory)}>
                 Try saving again
               </Button>
               <Button type="button" variant="soft" onClick={() => copyUnsavedStory(unsavedStory)}>

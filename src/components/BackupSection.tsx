@@ -75,12 +75,12 @@ export function BackupSection() {
     setPreview({ fileName: file.name, backup: parsed.backup, summary: planImport(loadLibrary(), parsed.backup).summary })
   }
 
-  function handleApply() {
+  async function handleApply() {
     if (!preview) return
     // Plan again from what is stored now, in case another tab changed it since the preview.
     const plan = planImport(loadLibrary(), preview.backup)
     try {
-      saveLibrary(plan.library)
+      await saveLibrary(plan.library)
     } catch {
       setMessage({ text: 'The import could not be saved, perhaps because browser storage is full. Nothing was changed.', error: true })
       return
@@ -148,7 +148,7 @@ export function BackupSection() {
             <Callout.Text>Your settings here stay as they are.</Callout.Text>
             <Flex gap="2" wrap="wrap">
               {!isEmptyImport(preview.summary) && (
-                <Button type="button" size="1" onClick={handleApply}>
+                <Button type="button" size="1" onClick={() => void handleApply()}>
                   Import
                 </Button>
               )}

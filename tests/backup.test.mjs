@@ -51,12 +51,12 @@ function parsed(text) {
 }
 
 /** A library with a story, a removed story's word, a changed starter, and exam progress. */
-function seedLibrary() {
+async function seedLibrary() {
   upsertStory(story('gone', 'The lantern glowed.', { wordMarks: { lantern: 'unknown' }, explanations: { lantern: 'a lamp' } }))
   // Replacing the story list without it leaves its word in Vocabulary as a removed-story source.
   upsertStory(story('kept', 'The harbor was quiet at dawn.', { wordMarks: { harbor: 'unknown', quiet: 'known' } }))
   const saved = loadStories().filter((item) => item.id !== 'gone')
-  saveLibrary({ ...loadLibrary(), stories: saved })
+  await saveLibrary({ ...loadLibrary(), stories: saved })
   updateWordExplanation('kept', 'harbor', 'a place for boats')
   updateWordMark('starter-a1', 'puppy', 'unknown')
   updateWordExplanation('starter-a1', 'puppy', 'a young dog')
@@ -65,15 +65,15 @@ function seedLibrary() {
   saveVocabularyResult(result({ createdAt: '2026-11-03T00:00:00.000Z' }))
 }
 
-test('a backup round-trips stories, marks, definitions, Vocabulary sources, and progress', () => {
-  seedLibrary()
+test('a backup round-trips stories, marks, definitions, Vocabulary sources, and progress', async () => {
+  await seedLibrary()
   const before = loadLibrary()
   assert.ok(before.vocabulary.some((word) => word.key === 'lantern' && word.sources[0].storyId === 'gone'))
   const text = exported()
 
   useStorage()
   const plan = planImport(loadLibrary(), parsed(text))
-  saveLibrary(plan.library)
+  await saveLibrary(plan.library)
   assert.deepEqual(loadLibrary(), before)
   assert.deepEqual(plan.summary, {
     storiesAdded: 1, storiesUpdated: 1, storiesConflicting: 0, marksAdded: 1, marksChanged: 0, definitionsAdded: 1,
@@ -84,8 +84,8 @@ test('a backup round-trips stories, marks, definitions, Vocabulary sources, and 
   assert.ok(isEmptyImport(planImport(loadLibrary(), parsed(text)).summary))
 })
 
-test('a backup never contains the Gemini key, and importing does not change settings', () => {
-  seedLibrary()
+test('a backup never contains the Gemini key, and importing does not change settings', async () => {
+  await seedLibrary()
   const text = exported()
   assert.doesNotMatch(text, /AIza-secret-key/)
   assert.doesNotMatch(text, /apiKey/)
@@ -97,24 +97,24 @@ test('a backup never contains the Gemini key, and importing does not change sett
   useStorage()
   saveSettings({ ...DEFAULT_SETTINGS, cefrLevel: 'C1' })
   const settingsBefore = values.get('era.v1.settings')
-  saveLibrary(applyImport(loadLibrary(), backup))
+  await saveLibrary(applyImport(loadLibrary(), backup))
   assert.equal(values.get('era.v1.settings'), settingsBefore)
 })
 
-test('a starter travels as its marks and definitions only, and merges with the bundled text', () => {
-  seedLibrary()
+test('a starter travels as its marks and definitions only, and merges with the bundled text', async () => {
+  await seedLibrary()
   const backup = JSON.parse(exported())
   assert.deepEqual(backup.starters, [{ id: 'starter-a1', wordMarks: { puppy: 'unknown' }, explanations: { puppy: 'a young dog' } }])
   assert.ok(backup.stories.every((item) => !item.id.startsWith('starter-')))
 
   useStorage()
-  saveLibrary(applyImport(loadLibrary(), parsed(JSON.stringify(backup))))
+  await saveLibrary(applyImport(loadLibrary(), parsed(JSON.stringify(backup))))
   const starter = loadStories().find((item) => item.id === 'starter-a1')
   assert.equal(starter.body, STARTER_STORIES.find((item) => item.id === 'starter-a1').body)
   assert.equal(starter.wordMarks.puppy, 'unknown')
 })
 
-test('importing into a library with some of the same stories keeps what is here and adds what is missing', () => {
+test('importing into a library with some of the same stories keeps what is here and adds what is missing', async () => {
   upsertStory(story('same', 'The river ran past the mill.', {
     wordMarks: { river: 'known', mill: 'unknown' }, explanations: { mill: 'my own note' },
   }))
@@ -150,7 +150,7 @@ test('importing into a library with some of the same stories keeps what is here 
   assert.deepEqual(library.vocabulary.map((word) => word.key), ['brand', 'mill', 'original', 'ran', 'river'])
 })
 
-test('exam progress merges read stories, the newer result per story, and the latest 30 vocabulary results', () => {
+test('exam progress merges read stories, the newer result per story, and the latest 30 vocabulary results', async () => {
   const day = (n) => `2026-11-${String(n).padStart(2, '0')}T00:00:00.000Z`
   const mine = {
     read: ['a', 'b'],
@@ -198,7 +198,7 @@ test('an imported story keeps only the fields a story has, leaving out ones of t
   assert.deepEqual(bad, story('bad', 'Another.'))
 })
 
-test('rejects malformed and future-version files with a clear message', () => {
+test('rejects malformed and future-version files with a clear message', async () => {
   const cases = [
     ['not json', /not valid JSON/],
     [JSON.stringify({ hello: 'world' }), /not a backup from this app/],
@@ -216,8 +216,8 @@ test('rejects malformed and future-version files with a clear message', () => {
   }
 })
 
-test('a failed write during import leaves the library as it was', () => {
-  seedLibrary()
+test('a failed write during import leaves the library as it was', async () => {
+  await seedLibrary()
   const before = new Map(values)
   const backup = parsed(JSON.stringify(buildBackup({ ...empty, stories: [story('new', 'A new story.')] }, settings, '')))
   const next = applyImport(loadLibrary(), backup)
@@ -226,13 +226,13 @@ test('a failed write during import leaves the library as it was', () => {
     if (key === 'era.v1.stories') throw new Error('QuotaExceededError')
     setItem(key, value)
   }
-  assert.throws(() => saveLibrary(next), /Quota/)
+  await assert.rejects(saveLibrary(next), /Quota/)
   assert.deepEqual(values, before)
   assert.deepEqual(loadProgress(), loadLibrary().progress)
 })
 
-test('describes what a backup holds', () => {
-  seedLibrary()
+test('describes what a backup holds', async () => {
+  await seedLibrary()
   assert.deepEqual(describeBackup(parsed(exported())), {
     exportedAt: '2026-12-11T09:00:00.000Z', stories: 1, starters: 1, savedWords: 3, definitions: 2, readStories: 1, examResults: 2,
   })
