@@ -16,6 +16,12 @@ Build a production bundle with `npm run build`. Preview it with `npm run preview
 
 Run `npm run test:dictionary` to check that inflected words such as *met*, *children*, and *happier* find their base-form definitions, and that a word a story writes in lowercase, such as *banks*, finds the base word rather than a name. It rebuilds the bundled WordNet files first.
 
+## End-to-end tests
+
+Run `npm run test:e2e` to drive the production build in Chromium with [Playwright](https://playwright.dev/). It builds the app, serves it with `npm run preview` on port 4173 (or reuses a server already running there), and walks through the core flows: opening a starter story, saving a word and seeing its meaning, finding it in Vocabulary, taking the exam after a story, and keeping Settings and the reading text size across a reload. The first run needs the browser: `npx playwright install chromium`.
+
+No test needs a Gemini key. Each test starts with empty browser storage, and the network is stubbed: requests to the preview server go through, and any other request is aborted and fails the test, so a test can never reach a real provider. Console errors fail the test too, which catches Content Security Policy violations in the production build. The service worker is blocked so the stub sees every request; offline reading and generation through the loopback fixture are not covered yet (#60). The tests live in `e2e/`, with the shared stub in `e2e/fixtures.ts`.
+
 ## Verify generation without a live API
 
 Run `npm run test:exam` for exam question parsing, vocabulary question building, explanations, and scoring.
@@ -57,6 +63,6 @@ This repo deploys the production build with GitHub Actions. Hash-based routes (`
 2. In the GitHub repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. After the workflow succeeds, the site is at `https://<user>.github.io/<repo>/`.
 
-Every pull request runs the **Checks** workflow: `npm run lint`, `npm run build`, and the seven `test:*` suites. Run all seven locally before pushing, even ones that look unrelated: `test:level-check` also builds New Story drafts, so a new generation choice can break it. A deploy runs the same checks first and stops if any fail. Third-party actions are pinned to full commit hashes, and Dependabot proposes updates to them weekly. To block merging until the checks pass, require the **Checks** status in a branch ruleset for `main` (a repository setting, not part of this code).
+Every pull request runs the **Checks** workflow: `npm run lint`, `npm run build`, the seven `test:*` suites. Run all seven locally before pushing, even ones that look unrelated: `test:level-check` also builds New Story drafts, so a new generation choice can break it. A deploy runs the same checks first and stops if any fail. Third-party actions are pinned to full commit hashes, and Dependabot proposes updates to them weekly. To block merging until the checks pass, require the **Checks** status in a branch ruleset for `main` (a repository setting, not part of this code).
 
 To override the asset base path, set `VITE_BASE` (for example `/` for a custom domain at the site root).

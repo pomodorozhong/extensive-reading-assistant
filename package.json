@@ -23,7 +23,8 @@
     "test:onboarding": "node --test tests/onboarding.test.mjs",
     "pretest:dictionary": "node scripts/build-dictionary.mjs",
     "test:dictionary": "node --test tests/dictionary.test.mjs",
-    "test:reading-type": "node --test tests/reading-type.test.mjs"
+    "test:reading-type": "node --test tests/reading-type.test.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@radix-ui/react-icons": "^1.3.2",
@@ -36,6 +37,7 @@
     "wordnet": "^2.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
