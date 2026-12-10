@@ -10,7 +10,7 @@ Extensive reading means reading lots of easy, enjoyable text. This web app helps
 - **Read without a key.** Four reviewed starter stories, one per level from A1 to B2, wait in My Stories, so you can try the reader before adding a Gemini key.
 - **Look up words as you read.** Tap a word to see its meaning. Definitions come from [Princeton WordNet](https://wordnet.princeton.edu/), which is bundled with the app, so they are not made up by the AI.
 - **Keep track of new words.** Choose **Save** under a word's meaning to keep it. The **Vocabulary** page collects these words from all your stories, grouped by level, with the sentence where you met each one. Mark a word as known once you've learned it.
-- **Check what you understood.** When you finish a story, answer a short multiple-choice exam about it, written by Gemini, or skip it. The **Exam** tab quizzes you on word meanings from your stories or your Vocabulary, with no API key needed.
+- **Check what you understood.** When you finish a story, fill in the blanks in a few sentences from it, with no API key needed, or skip it. With a Gemini key you can also answer questions about the story. The **Exam** tab quizzes you on word meanings from your stories or your Vocabulary, with no API key needed.
 - **Find your level.** Not sure where to start? The reading level check asks which words you know and suggests a level.
 - **Read offline.** Install the app on your phone or computer, and saved stories work without an internet connection.
 

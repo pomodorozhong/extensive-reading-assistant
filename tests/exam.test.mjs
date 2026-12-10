@@ -5,6 +5,8 @@ import {
   generateReadingQuestions,
   parseReadingQuestions,
   practiceMissedQuestions,
+  makeStoryClozeQuestions,
+  storyWordCandidates,
   vocabularyExplanation,
 } from '../src/lib/exam.ts'
 import { scoreAnswers } from '../src/lib/progress.ts'
@@ -94,5 +96,51 @@ test('reading exam errors talk about exam questions, not a story', async () => {
     assert.doesNotMatch(cut.message, /story/i)
   } finally {
     globalThis.fetch = realFetch
+  }
+})
+
+test('a story exam asks about its saved words first, then its harder words, never known ones', () => {
+  const story = {
+    id: 'story',
+    title: 'Story',
+    body: 'The cat saw an enormous dog. The dog was curious. Anna said hello.',
+    level: 'A1',
+    wordMarks: { cat: 'unknown', curious: 'known', anna: 'unknown' },
+    createdAt: '2026-01-01T00:00:00.000Z',
+  }
+  const candidates = storyWordCandidates(story)
+  const words = candidates.map((candidate) => candidate.key)
+  assert.equal(words[0], 'cat')
+  assert.ok(words.includes('enormous'))
+  assert.ok(!words.includes('curious'), 'known words are left out')
+  assert.ok(!words.includes('the') && !words.includes('dog'), 'A1 words are left out unless saved')
+  assert.ok(!words.includes('anna'), 'names are left out, even when saved')
+  assert.equal(candidates[0].sentence, 'The cat saw an enormous dog.')
+})
+
+test('story questions blank the word in its own sentence and never offer a word from that sentence', () => {
+  const story = {
+    id: 'story',
+    title: 'Story',
+    body: 'Today is a big day. I have a new puppy! Max is scared. He hides under the chair. The garden is warm.',
+    level: 'A1',
+    wordMarks: { puppy: 'unknown', hides: 'unknown', garden: 'unknown', max: 'unknown' },
+    createdAt: '2026-01-01T00:00:00.000Z',
+  }
+  for (let run = 0; run < 20; run++) {
+    const questions = makeStoryClozeQuestions(story, 5)
+    assert.ok(questions.length >= 3)
+    assert.equal(new Set(questions.map((question) => question.sentence)).size, questions.length, 'one question per sentence')
+    for (const question of questions) {
+      assert.notEqual(question.word, 'Max', 'names are not asked about')
+      assert.equal(question.options[question.correct], question.word)
+      assert.equal(new Set(question.options).size, 4)
+      assert.ok(question.question.includes('_____'))
+      assert.ok(!question.question.includes(` ${question.word} `))
+      for (const option of question.options) {
+        if (option === question.word) continue
+        assert.ok(!new RegExp(`\\b${option}\\b`, 'i').test(question.sentence), `${option} is in “${question.sentence}”`)
+      }
+    }
   }
 })
