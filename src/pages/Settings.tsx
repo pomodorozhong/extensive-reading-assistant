@@ -11,6 +11,7 @@ import {
   Text,
   TextField,
 } from '@radix-ui/themes'
+import { BackupSection } from '../components/BackupSection'
 import { GEMINI_KEY_DESTINATION, GEMINI_KEY_STUDIO_URL, GeminiKeyField } from '../components/GeminiKeyField'
 import { VocabularyLevelInfo } from '../components/VocabularyLevelInfo'
 import { useRef, useState, useSyncExternalStore } from 'react'
@@ -131,11 +132,15 @@ export function SettingsPage() {
               <Callout.Text>
                 In Chrome or Edge, open the browser menu and choose “Install app” or “Add to Home
                 screen.” On iPhone or iPad, open this page in Safari, tap Share, then choose “Add to
-                Home Screen.”
+                Home Screen.” On iPhone and iPad, the installed app keeps its own storage, separate from
+                Safari’s, so it starts without your stories: export a backup here in Safari, then import it in
+                the installed app.
               </Callout.Text>
             </Callout.Root>
           )}
         </div>
+
+        <BackupSection />
 
         <div>
           <Flex align="center" gap="2" mb="2">
