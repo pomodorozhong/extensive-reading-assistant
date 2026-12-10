@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url)
 const wordnetRoot = path.dirname(require.resolve('wordnet/package.json'))
 const dbDir = path.join(wordnetRoot, 'db')
 const outDir = path.join(process.cwd(), 'public', 'dictionary')
+const learnerSensesPath = path.join(process.cwd(), 'data', 'dictionary', 'learner-senses.json')
 
 const POS_FILES = [
   { index: 'index.noun', data: 'data.noun', pos: 'n' },
@@ -82,6 +83,10 @@ for (const file of POS_FILES) {
   }
 }
 
+// Every sense of each word, in WordNet's order, keyed by word and part of speech ("bank:n").
+/** @type {Map<string, string[]>} */
+const sensesByWord = new Map()
+
 /** @type {Map<string, { gloss: string, score: number, name: boolean }>} */
 const best = new Map()
 // The most frequent sense that is not a name, for words whose best entry is one.
@@ -101,6 +106,7 @@ for (const file of POS_FILES) {
       continue
     }
     const key = parsed.lemma.replace(/_/g, ' ').toLowerCase()
+    sensesByWord.set(`${key}:${parsed.pos}`, synsets.map((synset) => synset?.gloss ?? ''))
     const current = best.get(key)
     if (!current || parsed.tagSenseCount > current.score) {
       best.set(key, { gloss: first.gloss, score: parsed.tagSenseCount, name: first.capitalized.has(parsed.lemma) })
@@ -140,6 +146,22 @@ for (const [word, { gloss, name }] of best) {
   if (common) {
     addEntry(word, word, common.gloss)
   }
+}
+
+// WordNet's first sense is often not the one a learner meets (#59): "new" is "not of long
+// duration" and "battery" a group of guns. data/dictionary/learner-senses.json names, for such
+// words, a WordNet sense by part of speech and rank, or gives a short gloss of its own; the first
+// entry for a word replaces its ordinary entry. A name's entry ("Banks") is left as it is.
+const learnerSenses = JSON.parse(fs.readFileSync(learnerSensesPath, 'utf8'))
+for (const [word, [entry]] of Object.entries(learnerSenses)) {
+  let gloss = entry.gloss
+  if (entry.sense !== undefined) {
+    gloss = sensesByWord.get(`${word}:${entry.pos}`)?.[entry.sense - 1]
+    if (!gloss) {
+      throw new Error(`learner-senses.json: "${word}" has no ${entry.pos} sense ${entry.sense} in WordNet`)
+    }
+  }
+  addEntry(word, word, gloss)
 }
 
 fs.mkdirSync(outDir, { recursive: true })
