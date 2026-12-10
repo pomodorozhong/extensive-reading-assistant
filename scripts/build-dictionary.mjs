@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { glossLevel, UNLISTED } from '../src/lib/definition-level.ts'
+import { CEFR_LEVELS } from '../src/types.ts'
 
 const require = createRequire(import.meta.url)
 const wordnetRoot = path.dirname(require.resolve('wordnet/package.json'))
@@ -31,8 +33,8 @@ function parseGloss(line) {
     .replace(/^["']|["']$/g, '')
 }
 
-// Returns each synset's gloss and the lowercased words it spells with a capital, such
-// as "banks" for the synset of Sir Joseph Banks.
+// Returns each synset's gloss, its words, the lowercased words it spells with a capital (such as
+// "banks" for the synset of Sir Joseph Banks), and its pointers to other synsets.
 function loadGlosses(filePath, pos) {
   const glosses = new Map()
   const text = fs.readFileSync(filePath, 'utf8')
@@ -49,13 +51,22 @@ function loadGlosses(filePath, pos) {
       const parts = line.split(' ')
       const wordCount = Number.parseInt(parts[3], 16)
       const capitalized = new Set()
+      const words = []
       for (let i = 0; i < wordCount; i++) {
         const word = parts[4 + 2 * i].replace(/\(.*\)$/, '')
+        words.push(word.replace(/_/g, ' '))
         if (/\p{Lu}/u.test(word)) {
           capitalized.add(word.toLowerCase())
         }
       }
-      glosses.set(`${pos}:${offset}`, { gloss, capitalized })
+      const pointerStart = 4 + 2 * wordCount
+      const pointerCount = Number.parseInt(parts[pointerStart], 10)
+      const pointers = []
+      for (let i = 0; i < pointerCount; i++) {
+        const at = pointerStart + 1 + 4 * i
+        pointers.push({ symbol: parts[at], key: `${parts[at + 2] === 's' ? 'a' : parts[at + 2]}:${Number(parts[at + 1])}` })
+      }
+      glosses.set(`${pos}:${offset}`, { gloss, capitalized, words, pointers })
     }
   }
   return glosses
@@ -86,9 +97,12 @@ for (const file of POS_FILES) {
   }
 }
 
-// Every sense of each word, in WordNet's order, keyed by word and part of speech ("bank:n").
+// Every sense of each word, in WordNet's order, keyed by word and part of speech ("bank:n"), as
+// glosses and as synset keys ("n:8420278").
 /** @type {Map<string, string[]>} */
 const sensesByWord = new Map()
+/** @type {Map<string, string[]>} */
+const synsetsByWord = new Map()
 
 /** @type {Map<string, { gloss: string, pos: string, score: number, name: boolean }>} */
 const best = new Map()
@@ -110,6 +124,7 @@ for (const file of POS_FILES) {
     }
     const key = parsed.lemma.replace(/_/g, ' ').toLowerCase()
     sensesByWord.set(`${key}:${parsed.pos}`, synsets.map((synset) => synset?.gloss ?? ''))
+    synsetsByWord.set(`${key}:${parsed.pos}`, parsed.synsetOffsets.map((offset) => `${parsed.pos}:${offset}`))
     const current = best.get(key)
     if (!current || parsed.tagSenseCount > current.score) {
       best.set(key, {
@@ -253,6 +268,84 @@ for (const [word, { gloss }] of ordinary) {
   // ("your email address" as a verb) and the learner meaning is the safer guess.
   if (learnerParts.length > 0) {
     addEntry(word, `${word}@`, learnerParts.join(''))
+  }
+}
+
+// Each entry's level is the CEFR level of the hardest word its gloss uses (#14). Where that is above
+// A2, a simpler gloss is built from WordNet when it can be: an easier word of the same synset ("the
+// same as big"), or the broader word for a noun ("a kind of dog") or a verb ("to talk in a certain
+// way"). Stored as "word~": the gloss's level, then the
+// simpler gloss's level, its form, and its word ("5|0|n|dog"); see definition-level.ts. Levels count
+// from A1 = 0, with 6 for words outside the CEFR lists. An entry with no "word~" key uses such words
+// and has no simpler gloss, the commonest case.
+const synsetByGloss = new Map()
+for (const [key, synset] of glossByOffset) {
+  if (!synsetByGloss.has(synset.gloss)) synsetByGloss.set(synset.gloss, { key, ...synset })
+}
+
+// Each CEFR headword's level for each part of speech the lists give it ("pen:n" is A1, and there is
+// no "pen:v"), so a simpler gloss uses a word as learners know it.
+const CEFR_POS = { noun: 'n', verb: 'v', adjective: 'a', adverb: 'r' }
+const cefrLevels = new Map()
+for (const cefrPath of cefrPaths) {
+  for (const line of fs.readFileSync(cefrPath, 'utf8').split('\n').slice(1)) {
+    const [headwords, pos, level] = line.split(',')
+    if (!CEFR_POS[pos] || !CEFR_LEVELS.includes(level)) continue
+    for (const headword of headwords.split('/')) {
+      const key = `${headword.toLowerCase()}:${CEFR_POS[pos]}`
+      if (!cefrLevels.has(key)) cefrLevels.set(key, CEFR_LEVELS.indexOf(level))
+    }
+  }
+}
+
+// The easiest one-word synonym of a synset other than the looked-up word, with its level. It must
+// be in the CEFR lists as the synset's part of speech ("pen" is a noun there, so it never explains
+// the verb "write", and "dogged" is not rated as "dog"), and the synset must be among its first
+// `senses` senses, so it is read in that sense ("yard" is not "thousand"). A synonym is read as a
+// straight swap, so it must be the word's first sense ("green" is not "park"); a broader word, its
+// first or second.
+function easiestWord(synsetKey, word, senses) {
+  const synset = glossByOffset.get(synsetKey)
+  if (!synset) return undefined
+  const pos = synsetKey.charAt(0)
+  let best
+  for (const candidate of synset.words) {
+    // Not the word itself or its base ("agree" for "agreed").
+    if (word.startsWith(candidate) || candidate.startsWith(word) || !/^[a-z]+$/u.test(candidate)) continue
+    const rank = synsetsByWord.get(`${candidate}:${pos}`)?.indexOf(synsetKey) ?? -1
+    if (rank < 0 || rank >= senses) continue
+    const level = cefrLevels.get(`${candidate}:${pos}`)
+    if (level !== undefined && (!best || level < best.level)) best = { word: candidate, level }
+  }
+  return best
+}
+
+// The simpler gloss's form ("s" a synonym, "n" a broader noun, "v" a broader verb) and word,
+// preferring a synonym when it is as easy. An adjective's "similar to" head is not used: it is too
+// loose a guide ("happy" is similar to "bright").
+function simplerGloss(word, synset) {
+  const pos = synset.key.charAt(0)
+  let best
+  const consider = (form, candidate) => {
+    if (candidate && (!best || candidate.level < best.level)) best = { form, ...candidate }
+  }
+  consider('s', easiestWord(synset.key, word, 1))
+  if (pos === 'n' || pos === 'v') {
+    for (const pointer of synset.pointers) {
+      if (pointer.symbol === '@') consider(pos, easiestWord(pointer.key, word, 2))
+    }
+  }
+  return best
+}
+
+for (const entries of shards.values()) {
+  for (const [key, gloss] of Object.entries(entries)) {
+    if (key.endsWith('@')) continue
+    const level = glossLevel(gloss)
+    const synset = level > 1 ? synsetByGloss.get(gloss) : undefined
+    const simpler = synset && simplerGloss(key.split('@')[0].toLowerCase(), synset)
+    if (simpler && simpler.level < level) entries[`${key}~`] = `${level}|${simpler.level}|${simpler.form}|${simpler.word}`
+    else if (level < UNLISTED) entries[`${key}~`] = `${level}`
   }
 }
 

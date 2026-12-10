@@ -1,6 +1,8 @@
 import lemmatize from 'wink-lemmatizer'
 import { GRAMMAR_WORDS } from './grammar-words.ts'
 import type { PartOfSpeech } from './part-of-speech.ts'
+import { definitionLevel, parseDefinitionLevels, type DefinitionLevels } from './definition-level.ts'
+import { CEFR_LEVELS, type CefrLevel } from '../types.ts'
 
 const IRREGULAR: Record<string, string> = {
   am: 'be',
@@ -195,8 +197,13 @@ async function loadShard(name: string): Promise<Record<string, string>> {
   return request
 }
 
+/** The message for a word the dictionary has no entry for, as opposed to a failure to load it. */
+export const NO_ENTRY = 'No dictionary entry for this word.'
+
 export type DictionaryResult =
-  | { ok: true; text: string }
+  // `aboveLevel` is set when no definition at the reader's level was found, so the text uses
+  // words above it and must say so rather than pass as level-appropriate.
+  | { ok: true; text: string; aboveLevel?: CefrLevel }
   | { ok: false; message: string }
 
 export type LookupOptions = {
@@ -206,12 +213,27 @@ export type LookupOptions = {
   // The word's part of speech in its sentence, when known: each form's meaning as that part of
   // speech ("project@n") then comes first.
   partOfSpeech?: PartOfSpeech
+  // The reader's CEFR level from Settings: a definition with harder words gives way to a simpler
+  // one the build made, when there is one (#14). Without it, the ordinary definition is shown.
+  level?: CefrLevel
+}
+
+// The definition for the reader's level. A gloss with harder words gives way to the simpler one the
+// build stored, at the reader's level or at least easier, followed by the exact gloss, since a
+// broader word alone ("a kind of period" for "week") can lose the meaning.
+function atLevel(gloss: string, levels: DefinitionLevels, level: CefrLevel): DictionaryResult {
+  const target = definitionLevel(level)
+  if (levels.level <= target) return { ok: true, text: gloss }
+  const simpler = levels.simpler
+  if (simpler && simpler.level <= target) return { ok: true, text: `${simpler.text} More exactly: ${gloss}` }
+  if (simpler) return { ok: true, text: `${simpler.text} More exactly: ${gloss}`, aboveLevel: CEFR_LEVELS[target] }
+  return { ok: true, text: gloss, aboveLevel: CEFR_LEVELS[target] }
 }
 
 export async function lookupDefinition(
   word: string,
   load: (name: string) => Promise<Record<string, string>> = loadShard,
-  { mayBeName = true, partOfSpeech }: LookupOptions = {},
+  { mayBeName = true, partOfSpeech, level }: LookupOptions = {},
 ): Promise<DictionaryResult> {
   const grammar = grammarGloss(word)
   if (grammar) {
@@ -262,7 +284,7 @@ export async function lookupDefinition(
       const [form] = key.split('@')
       const learnerParts = shard[`${form}@`]
       if (gloss && !(index < partKeys.length && learnerParts && !learnerParts.includes(partOfSpeech!))) {
-        return { ok: true, text: gloss }
+        return level ? atLevel(gloss, parseDefinitionLevels(shard[`${key}~`]), level) : { ok: true, text: gloss }
       }
     }
   } catch (error) {
@@ -270,7 +292,7 @@ export async function lookupDefinition(
     return { ok: false, message }
   }
 
-  return { ok: false, message: 'No dictionary entry for this word.' }
+  return { ok: false, message: NO_ENTRY }
 }
 
 function whenIdle(): Promise<void> {
