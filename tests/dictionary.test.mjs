@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { dictionaryForms, lookupDefinition } from '../src/lib/dictionary.ts'
@@ -155,4 +156,11 @@ test('a failed shard before any entry is found reports the error', async () => {
   const load = (name) =>
     name === 'g' ? Promise.reject(new Error('offline')) : Promise.resolve({ went: 'wrong entry' })
   assert.deepEqual(await lookupDefinition('went', load), { ok: false, message: 'offline' })
+})
+
+// The dictionary audit's reviewed sample (#59): every token must still show the gloss its
+// verdict was given for, so a change to the dictionary is judged before it lands.
+test('the audit sample shows the glosses its verdicts were given for', () => {
+  const script = new URL('../scripts/audit-dictionary.mjs', import.meta.url).pathname
+  assert.doesNotThrow(() => execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' }))
 })
