@@ -107,6 +107,8 @@ function partForms(normalized: string, forms: string[], partOfSpeech: PartOfSpee
       return unique([normalized, lemmatize.adjective(base)])
     case 'r':
       return [normalized]
+    case 'name':
+      return []
   }
 }
 
@@ -214,6 +216,12 @@ export async function lookupDefinition(
   const grammar = grammarGloss(word)
   if (grammar) {
     return { ok: true, text: grammar }
+  }
+
+  // WordNet's entry for a character's name is someone else's: Max was "street names for gamma
+  // hydroxybutyrate" and Leo an astrology sign. A name the story only capitalizes is shown as one.
+  if (partOfSpeech === 'name' && mayBeName) {
+    return { ok: true, text: 'A name in this story.' }
   }
 
   const forms = dictionaryForms(word)
