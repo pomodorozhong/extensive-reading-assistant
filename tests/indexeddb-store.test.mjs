@@ -93,6 +93,18 @@ test('keeps the localStorage library when IndexedDB cannot open', async () => {
   assert.equal(values.get('era.v1.stories'), stored)
 })
 
+test('two tabs starting together move the library once and lose no save', async () => {
+  const before = await seedLegacy()
+  const [first, second] = await Promise.all([openIndexedDbStore(), openIndexedDbStore()])
+  assert.deepEqual(first.readStories(), second.readStories())
+  setLibraryStore(first)
+  assert.deepEqual(loadStories(), before.stories)
+  await updateWordMark('newer', 'sat', 'unknown')
+  // A third tab starting now must not copy the old localStorage library over the save.
+  await open()
+  assert.equal(loadStories().find((item) => item.id === 'newer').wordMarks.sat, 'unknown')
+})
+
 test('a word tap writes only the story and words it changed, and survives a restart', async () => {
   for (let i = 0; i < 300; i++) {
     await upsertStory(story(`s${i}`, `Story ${i} has a lighthouse, a harbor, and word${i}.`, { wordMarks: { harbor: 'unknown' } }))

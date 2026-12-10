@@ -26,7 +26,7 @@ No test needs a Gemini key. Each test starts with empty browser storage, and the
 
 Run `npm run test:backup` for backup files: a round trip, importing into a library with some of the same stories, merging exam progress, refusing malformed and future-version files, and leaving storage unchanged when a write fails.
 
-Run `npm run test:storage` for the IndexedDB library ([`indexeddb-store.ts`](../src/lib/indexeddb-store.ts)), with [`fake-indexeddb`](https://github.com/dumbmatter/fakeIndexedDB) in Node: moving a `localStorage` library over once, keeping `localStorage` when IndexedDB cannot open, writing only the records a word tap changed, discarding a refused save whole, importing a backup made before the move, and another tab's save.
+Run `npm run test:storage` for the IndexedDB library ([`indexeddb-store.ts`](../src/lib/indexeddb-store.ts)), with [`fake-indexeddb`](https://github.com/dumbmatter/fakeIndexedDB) in Node: moving a `localStorage` library over once (also with two tabs starting together), keeping `localStorage` when IndexedDB cannot open, writing only the records a word tap changed, discarding a refused save whole, importing a backup made before the move, and another tab's save.
 
 Run `npm run test:exam` for exam question parsing, vocabulary question building, explanations, and scoring.
 

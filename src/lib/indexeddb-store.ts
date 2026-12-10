@@ -58,38 +58,30 @@ function legacyList<T>(key: string, valid: (entry: Record<string, unknown>) => b
 }
 
 /**
- * Copy the `localStorage` library into IndexedDB once. The old entries are removed only after the
- * copy is read back and matches, so a failed or interrupted migration leaves them to try again.
+ * Copy the `localStorage` library into IndexedDB once. The check for an earlier copy, the copy, and
+ * its marker are one transaction, which commits whole or not at all, and the browser runs one such
+ * transaction at a time: two tabs starting together copy once, and a failed copy leaves the old
+ * entries to try again. They are removed only after it commits.
  */
 async function migrate(db: IDBDatabase): Promise<void> {
-  if ((await request(db.transaction(META).objectStore(META).get(MIGRATED))) !== undefined) return
-  const stories = legacyList<StoryRecord>(STORIES_KEY, (entry) => typeof entry.id === 'string')
-  const words = legacyList<WordRecord>(VOCABULARY_KEY, (entry) => typeof entry.key === 'string')
-
   const tx = db.transaction([STORIES, VOCABULARY, META], 'readwrite')
-  const storyStore = tx.objectStore(STORIES)
-  const wordStore = tx.objectStore(VOCABULARY)
-  storyStore.clear()
-  wordStore.clear()
-  for (const story of stories) storyStore.put(story)
-  for (const word of words) wordStore.put(word)
-  tx.objectStore(META).put([...new Set(stories.map((story) => story.id))], ORDER)
+  const meta = tx.objectStore(META)
+  const migrated = meta.get(MIGRATED)
+  migrated.onsuccess = () => {
+    if (migrated.result !== undefined) return
+    const stories = legacyList<StoryRecord>(STORIES_KEY, (entry) => typeof entry.id === 'string')
+    const words = legacyList<WordRecord>(VOCABULARY_KEY, (entry) => typeof entry.key === 'string')
+    const storyStore = tx.objectStore(STORIES)
+    const wordStore = tx.objectStore(VOCABULARY)
+    storyStore.clear()
+    wordStore.clear()
+    for (const story of stories) storyStore.put(story)
+    for (const word of words) wordStore.put(word)
+    meta.put([...new Set(stories.map((story) => story.id))], ORDER)
+    meta.put(new Date().toISOString(), MIGRATED)
+  }
   await done(tx)
 
-  const check = db.transaction([STORIES, VOCABULARY])
-  const [storyIds, wordKeys] = await Promise.all([
-    request(check.objectStore(STORIES).getAllKeys()),
-    request(check.objectStore(VOCABULARY).getAllKeys()),
-  ])
-  const sameKeys = (stored: IDBValidKey[], expected: string[]) =>
-    stored.length === new Set(expected).size && expected.every((key) => stored.includes(key))
-  if (!sameKeys(storyIds, stories.map((story) => story.id)) || !sameKeys(wordKeys, words.map((word) => word.key))) {
-    throw new Error('The copied library did not match the one in localStorage.')
-  }
-
-  const mark = db.transaction(META, 'readwrite')
-  mark.objectStore(META).put(new Date().toISOString(), MIGRATED)
-  await done(mark)
   localStorage.removeItem(STORIES_KEY)
   localStorage.removeItem(VOCABULARY_KEY)
 }
