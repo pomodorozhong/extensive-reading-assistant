@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
 import { lookupDefinition } from '../src/lib/dictionary.ts'
 import { definitionLevel, glossLevel, parseDefinitionLevels, UNLISTED } from '../src/lib/definition-level.ts'
+import { explanationsNeedRefresh, explanationText, refreshExplanations } from '../src/lib/explanations.ts'
 import { GRAMMAR_WORDS } from '../src/lib/grammar-words.ts'
+import { getStory, upsertStory, updateExplanations, updateWordExplanation, updateWordMark } from '../src/lib/storage.ts'
 import { CEFR_LEVELS } from '../src/types.ts'
 
 // The npm script rebuilds these shards from the bundled WordNet data before the tests run.
@@ -81,4 +83,56 @@ test('a simpler definition never uses a word in a sense learners do not know', a
     const result = await lookupDefinition(word, loadBundled, { level: 'A2' })
     assert.ok(result.ok && !/“(pen|green|yard)”/.test(result.text), `${word}: ${result.text}`)
   }
+})
+
+beforeEach(() => {
+  const values = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
+      removeItem: (key) => values.delete(key),
+    },
+  })
+})
+
+test('a definition above the reader\'s level says so when saved', () => {
+  assert.equal(explanationText({ ok: true, text: 'a big dog' }), 'a big dog')
+  assert.equal(explanationText({ ok: true, text: 'an antiquity', aboveLevel: 'A2' }), 'an antiquity (This uses words above A2.)')
+})
+
+function story(explanations, explanationLevel) {
+  return {
+    id: 'level-test', title: 'Test', body: 'The poodle found a relic. Zork smiled.', level: 'A2',
+    createdAt: '2026-12-11T00:00:00.000Z', wordMarks: { poodle: 'unknown' }, explanations, explanationLevel,
+  }
+}
+
+test('saved explanations are looked up again for a new level, and a word with no entry keeps its own', async () => {
+  const saved = story({ poodle: 'old', relic: 'old', zork: 'made up' }, 'C2')
+  assert.equal(explanationsNeedRefresh(saved, 'A2'), true)
+  assert.equal(explanationsNeedRefresh(saved, 'C2'), false)
+  assert.equal(explanationsNeedRefresh(story({}, undefined), 'A2'), false)
+  const explanations = await refreshExplanations(saved, 'A2', loadBundled)
+  assert.match(explanations.poodle, /^A kind of dog\. More exactly: /)
+  assert.match(explanations.relic, /\(This uses words above A2\.\)$/)
+  assert.equal(explanations.zork, 'made up')
+})
+
+test('saved explanations are kept when the dictionary cannot be loaded', async () => {
+  const offline = () => Promise.reject(new Error('offline'))
+  assert.equal(await refreshExplanations(story({ poodle: 'old' }, 'C2'), 'A2', offline), null)
+})
+
+test('a story keeps the level its explanations were looked up for, and its marks', () => {
+  upsertStory(story({}, undefined))
+  updateWordExplanation('level-test', 'poodle', 'A kind of dog.', 'A2')
+  assert.equal(getStory('level-test').explanationLevel, 'A2')
+  updateWordMark('level-test', 'relic', 'unknown')
+  updateExplanations('level-test', { poodle: 'an intelligent dog' }, 'C1')
+  const next = getStory('level-test')
+  assert.equal(next.explanationLevel, 'C1')
+  assert.deepEqual(next.explanations, { poodle: 'an intelligent dog' })
+  assert.deepEqual(next.wordMarks, { poodle: 'unknown', relic: 'unknown' })
 })

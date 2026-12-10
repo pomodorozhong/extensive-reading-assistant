@@ -85,4 +85,6 @@ export type Story = {
   createdAt: string
   wordMarks: Record<string, WordMark>
   explanations: Record<string, string>
+  /** The Settings level `explanations` were looked up for; absent on stories saved before #14. */
+  explanationLevel?: CefrLevel
 }

@@ -1,9 +1,12 @@
 import { Cross2Icon } from '@radix-ui/react-icons'
 import { Badge, Button, Card, Container, Flex, Heading, IconButton, Text, Tooltip } from '@radix-ui/themes'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isDebugFixture } from '../lib/debug-fixtures'
-import { loadStories, loadVisibleStories, loadVocabulary, markVocabularyKnown } from '../lib/storage'
+import { explanationsNeedRefresh, refreshExplanations } from '../lib/explanations'
+import {
+  loadSettings, loadStories, loadVisibleStories, loadVocabulary, markVocabularyKnown, updateExplanations,
+} from '../lib/storage'
 import { groupVocabularyByLevel, groupVocabularyDefinitions, vocabularySourcePath } from '../lib/vocabulary'
 
 export function Vocabulary() {
@@ -11,6 +14,26 @@ export function Vocabulary() {
   const storyIds = new Set(loadVisibleStories().map((story) => story.id))
   const savedIds = new Set(loadStories().map((story) => story.id))
   const sections = groupVocabularyByLevel(words)
+
+  // Definitions saved for another Settings level are looked up again for this one, as Story View
+  // does (#14), so the list shows each word's meaning for the reader's current level.
+  useEffect(() => {
+    const level = loadSettings().cefrLevel
+    const stale = loadVisibleStories().filter((story) => explanationsNeedRefresh(story, level))
+    if (stale.length === 0) return
+    let cancelled = false
+    void (async () => {
+      for (const story of stale) {
+        const explanations = await refreshExplanations(story, level)
+        if (cancelled) return
+        if (explanations) updateExplanations(story.id, explanations, level)
+      }
+      if (!cancelled) setWords(loadVocabulary())
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <Container size="2" px="4">

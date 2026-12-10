@@ -34,7 +34,8 @@ import {
   isReadingFont,
 } from '../lib/reading-type'
 import type { ReadingFont } from '../lib/reading-type'
-import { getStory, loadSettings, saveSettings, updateWordExplanation, updateWordMark } from '../lib/storage'
+import { getStory, loadSettings, saveSettings, updateExplanations, updateWordExplanation, updateWordMark } from '../lib/storage'
+import { explanationsNeedRefresh, explanationText, refreshExplanations } from '../lib/explanations'
 import { splitSectionBreaks, tokenize } from '../lib/tokenize'
 import type { Story, WordMark } from '../types'
 
@@ -68,6 +69,8 @@ function StoryReader({ id }: { id: string | undefined }) {
   const [showVocabularyReport] = useState(() => loadSettings().showVocabularyReport)
   const [readingSize, setReadingSize] = useState(() => loadSettings().readingSize)
   const [readingFont, setReadingFont] = useState<ReadingFont>(() => loadSettings().readingFont)
+  // Definitions are chosen for the Settings level (#14).
+  const [level] = useState(() => loadSettings().cefrLevel)
   // A lookup is 'pending' for its first moments and 'slow' once it is worth a spinner.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, 'pending' | 'slow'>>({})
   const [lookupErrors, setLookupErrors] = useState<Record<string, string>>({})
@@ -112,6 +115,25 @@ function StoryReader({ id }: { id: string | undefined }) {
     })
     return entries
   }, [story, tokens])
+
+  // Explanations saved for another Settings level, or before levels, are looked up again for this
+  // one, so changing the level reaches words already saved. Marks are left as they are.
+  useEffect(() => {
+    const current = storyRef.current
+    if (!current || !explanationsNeedRefresh(current, level)) return
+    let cancelled = false
+    void refreshExplanations(current, level).then((explanations) => {
+      if (cancelled || !explanations || storyRef.current?.id !== current.id) return
+      const saved = updateExplanations(current.id, explanations, level)
+      if (saved) {
+        storyRef.current = saved
+        setStory(saved)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [story?.id, level])
 
   // The Vocabulary card can scroll on its own, so keep the highlighted row in view.
   useEffect(() => {
@@ -222,6 +244,7 @@ function StoryReader({ id }: { id: string | undefined }) {
     const result = await lookupDefinition(key, undefined, {
       mayBeName: !lowercaseKeys.has(key),
       partOfSpeech: partOfSpeechAt(index),
+      level,
     })
 
     window.clearTimeout(spinnerTimer)
@@ -242,7 +265,7 @@ function StoryReader({ id }: { id: string | undefined }) {
       return
     }
 
-    const saved = updateWordExplanation(latest.id, key, result.text)
+    const saved = updateWordExplanation(latest.id, key, explanationText(result), level)
     if (saved) {
       storyRef.current = saved
       setStory(saved)
