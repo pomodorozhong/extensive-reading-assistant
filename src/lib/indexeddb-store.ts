@@ -17,6 +17,13 @@ const META = 'meta'
 const ORDER = 'story-order'
 const MIGRATED = 'migrated-from-local-storage'
 const CHANNEL = 'era-library'
+/** Set in `localStorage` once the library is in IndexedDB, so a later failure to open it is not mistaken for no library. */
+const MOVED_KEY = 'era.v1.library-in-indexeddb'
+/** Some Safari versions leave `indexedDB.open` pending forever; past this, opening has failed. */
+const OPEN_TIMEOUT_MS = 5000
+
+/** IndexedDB holds the library but could not be opened, so the app must not start on an empty one. */
+export class LibraryUnavailableError extends Error {}
 
 type StoryRecord = { id: string }
 type WordRecord = { key: string }
@@ -36,15 +43,39 @@ function done(tx: IDBTransaction): Promise<void> {
   })
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-  const req = indexedDB.open(DB_NAME, DB_VERSION)
-  req.onupgradeneeded = () => {
-    const db = req.result
-    db.createObjectStore(STORIES, { keyPath: 'id' })
-    db.createObjectStore(VOCABULARY, { keyPath: 'key' })
-    db.createObjectStore(META)
+function openDatabase(timeoutMs: number): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION)
+    let gaveUp = false
+    const timer = setTimeout(() => {
+      gaveUp = true
+      reject(new Error('IndexedDB did not open in time.'))
+    }, timeoutMs)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      db.createObjectStore(STORIES, { keyPath: 'id' })
+      db.createObjectStore(VOCABULARY, { keyPath: 'key' })
+      db.createObjectStore(META)
+    }
+    req.onsuccess = () => {
+      clearTimeout(timer)
+      // An open that finishes after the app gave up must not move the library under it.
+      if (gaveUp) req.result.close()
+      else resolve(req.result)
+    }
+    req.onerror = () => {
+      clearTimeout(timer)
+      reject(req.error)
+    }
+  })
+}
+
+function libraryMoved(): boolean {
+  try {
+    return localStorage.getItem(MOVED_KEY) !== null
+  } catch {
+    return false
   }
-  return request(req)
 }
 
 function legacyList<T>(key: string, valid: (entry: Record<string, unknown>) => boolean): T[] {
@@ -82,8 +113,13 @@ async function migrate(db: IDBDatabase): Promise<void> {
   }
   await done(tx)
 
-  localStorage.removeItem(STORIES_KEY)
-  localStorage.removeItem(VOCABULARY_KEY)
+  try {
+    localStorage.setItem(MOVED_KEY, 'yes')
+    localStorage.removeItem(STORIES_KEY)
+    localStorage.removeItem(VOCABULARY_KEY)
+  } catch {
+    // Without the marker, a later failure to open falls back to localStorage; the next start sets it.
+  }
 }
 
 async function readAll(db: IDBDatabase): Promise<{ stories: StoryRecord[]; vocabulary: WordRecord[] }> {
@@ -226,16 +262,20 @@ class IndexedDbStore implements LibraryStore {
 }
 
 /**
- * Open the library in IndexedDB, copying it over from `localStorage` the first time. Resolves to
- * null where IndexedDB is missing or fails, and the app keeps the `localStorage` library.
+ * Open the library in IndexedDB, copying it over from `localStorage` the first time. Before the
+ * library has moved, resolves to null where IndexedDB is missing or fails, and the app keeps the
+ * `localStorage` library. After it has moved, `localStorage` holds no library, so a failure rejects
+ * with `LibraryUnavailableError` instead of starting the app empty and saving where the next start
+ * will not look.
  */
-export async function openIndexedDbStore(): Promise<LibraryStore | null> {
-  if (typeof indexedDB === 'undefined') return null
+export async function openIndexedDbStore({ timeoutMs = OPEN_TIMEOUT_MS } = {}): Promise<LibraryStore | null> {
   try {
-    const db = await openDatabase()
+    if (typeof indexedDB === 'undefined') throw new Error('This browser has no IndexedDB.')
+    const db = await openDatabase(timeoutMs)
     await migrate(db)
     return new IndexedDbStore(db, await readAll(db))
   } catch (error) {
+    if (libraryMoved()) throw new LibraryUnavailableError('The library in IndexedDB could not be opened.', { cause: error })
     console.warn('Keeping the library in localStorage: IndexedDB could not be opened.', error)
     return null
   }

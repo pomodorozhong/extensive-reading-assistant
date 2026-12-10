@@ -69,3 +69,18 @@ test('a new story and a saved word are kept in IndexedDB, not localStorage', asy
   })()`)
   expect(stored).toEqual({ ids: ['starter-a1'], legacy: null })
 })
+
+test('once the library has moved, a broken IndexedDB shows a message instead of an empty library', async ({ page, consoleErrors }) => {
+  await page.goto('#/stories')
+  await expect(page.getByRole('link', { name: /My New Friend/ })).toBeVisible()
+  // After the first start, make IndexedDB fail as Safari sometimes does.
+  // A string, because the end-to-end tests are type-checked without the browser's types.
+  await page.addInitScript(`indexedDB.open = () => {
+    throw new DOMException('Connection to Indexed Database server lost.', 'UnknownError')
+  }`)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Your library could not be opened' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'My Stories' })).toHaveCount(0)
+  // The app logs why it stopped; that error is expected here.
+  expect(consoleErrors.splice(0)).toEqual([expect.stringContaining('could not be opened')])
+})

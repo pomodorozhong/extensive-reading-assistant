@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { buildBackup, parseBackup, planImport } from '../src/lib/backup.ts'
-import { openIndexedDbStore } from '../src/lib/indexeddb-store.ts'
+import { LibraryUnavailableError, openIndexedDbStore } from '../src/lib/indexeddb-store.ts'
 import { localStorageStore } from '../src/lib/library-store.ts'
 import {
   DEFAULT_SETTINGS, loadLibrary, loadStories, loadVocabulary, saveLibrary, setLibraryStore, subscribeSaveErrors,
@@ -103,6 +103,41 @@ test('two tabs starting together move the library once and lose no save', async 
   // A third tab starting now must not copy the old localStorage library over the save.
   await open()
   assert.equal(loadStories().find((item) => item.id === 'newer').wordMarks.sat, 'unknown')
+})
+
+test('after the move, a failure to open IndexedDB stops the app instead of starting it empty', async () => {
+  await seedLegacy()
+  await open()
+  globalThis.indexedDB = { open: () => { throw new Error('blocked') } }
+  await assert.rejects(openIndexedDbStore(), LibraryUnavailableError)
+  delete globalThis.indexedDB
+  await assert.rejects(openIndexedDbStore(), LibraryUnavailableError)
+})
+
+test('an open that never finishes gives up after the timeout', async () => {
+  await seedLegacy()
+  const stored = values.get('era.v1.stories')
+  const pending = {}
+  globalThis.indexedDB = { open: () => pending }
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    assert.equal(await openIndexedDbStore({ timeoutMs: 20 }), null)
+    // Finishing late closes the database and moves nothing.
+    let closed = false
+    pending.result = { close: () => { closed = true } }
+    pending.onsuccess()
+    assert.ok(closed)
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(values.get('era.v1.stories'), stored)
+
+  // After the move, the same hang stops the app.
+  globalThis.indexedDB = new IDBFactory()
+  await open()
+  globalThis.indexedDB = { open: () => ({}) }
+  await assert.rejects(openIndexedDbStore({ timeoutMs: 20 }), LibraryUnavailableError)
 })
 
 test('a word tap writes only the story and words it changed, and survives a restart', async () => {
