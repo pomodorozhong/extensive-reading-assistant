@@ -277,6 +277,8 @@ export type ImportSummary = {
   removedSourcesAdded: number
   readAdded: number
   examResultsAdded: number
+  /** Story exam results here that the backup replaces with a newer one. */
+  examResultsUpdated: number
 }
 
 export type ImportPlan = { library: Library; summary: ImportSummary }
@@ -329,16 +331,19 @@ function resultId(result: ExamResult): string {
   return `${result.type}|${result.storyId}|${result.createdAt}|${result.score}/${result.total}`
 }
 
-function mergeProgress(current: Progress, backup: Progress): { progress: Progress; readAdded: number; examResultsAdded: number } {
+type ProgressCounts = Pick<ImportSummary, 'readAdded' | 'examResultsAdded' | 'examResultsUpdated'>
+
+function mergeProgress(current: Progress, backup: Progress): { progress: Progress } & ProgressCounts {
   const readAdded = backup.read.filter((id) => !current.read.includes(id))
   let examResultsAdded = 0
+  let examResultsUpdated = 0
   const readingResults = { ...current.readingResults }
   for (const [id, result] of Object.entries(backup.readingResults)) {
     const mine = readingResults[id]
-    if (!mine || result.createdAt > mine.createdAt) {
-      readingResults[id] = result
-      examResultsAdded++
-    }
+    if (!mine) examResultsAdded++
+    else if (result.createdAt > mine.createdAt) examResultsUpdated++
+    else continue
+    readingResults[id] = result
   }
   const known = new Set(current.vocabularyResults.map(resultId))
   const incoming = backup.vocabularyResults.filter((result) => !known.has(resultId(result)))
@@ -351,6 +356,7 @@ function mergeProgress(current: Progress, backup: Progress): { progress: Progres
     progress: { read: [...current.read, ...readAdded], readingResults, vocabularyResults },
     readAdded: readAdded.length,
     examResultsAdded,
+    examResultsUpdated,
   }
 }
 
@@ -422,7 +428,7 @@ export function planImport(current: Library, backup: Backup): ImportPlan {
     }
   }
 
-  const { progress, readAdded, examResultsAdded } = mergeProgress(current.progress, backup.progress)
+  const { progress, ...progressCounts } = mergeProgress(current.progress, backup.progress)
   return {
     library: {
       stories: merged,
@@ -430,7 +436,7 @@ export function planImport(current: Library, backup: Backup): ImportPlan {
       progress,
     },
     summary: {
-      storiesAdded, storiesUpdated, storiesConflicting, ...counts, removedSourcesAdded, readAdded, examResultsAdded,
+      storiesAdded, storiesUpdated, storiesConflicting, ...counts, removedSourcesAdded, ...progressCounts,
     },
   }
 }

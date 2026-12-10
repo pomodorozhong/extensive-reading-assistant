@@ -77,7 +77,7 @@ test('a backup round-trips stories, marks, definitions, Vocabulary sources, and 
   assert.deepEqual(loadLibrary(), before)
   assert.deepEqual(plan.summary, {
     storiesAdded: 1, storiesUpdated: 1, storiesConflicting: 0, marksAdded: 1, marksChanged: 0, definitionsAdded: 1,
-    removedSourcesAdded: 1, readAdded: 1, examResultsAdded: 2,
+    removedSourcesAdded: 1, readAdded: 1, examResultsAdded: 2, examResultsUpdated: 0,
   })
 
   // Importing the same file again changes nothing.
@@ -136,7 +136,7 @@ test('importing into a library with some of the same stories keeps what is here 
   const { library, summary } = planImport(current, backup)
   assert.deepEqual(summary, {
     storiesAdded: 1, storiesUpdated: 2, storiesConflicting: 1, marksAdded: 2, marksChanged: 1, definitionsAdded: 2,
-    removedSourcesAdded: 0, readAdded: 0, examResultsAdded: 0,
+    removedSourcesAdded: 0, readAdded: 0, examResultsAdded: 0, examResultsUpdated: 0,
   })
   const byId = Object.fromEntries(library.stories.map((item) => [item.id, item]))
   assert.deepEqual(library.stories.map((item) => item.id), ['edited', 'same', 'new'])
@@ -178,8 +178,10 @@ test('exam progress merges read stories, the newer result per story, and the lat
   assert.equal(library.progress.vocabularyResults[0].createdAt, day(1))
   assert.equal(library.progress.vocabularyResults.at(-1).createdAt, day(30))
   assert.equal(summary.readAdded, 1)
-  // b and c from story exams, and ten new vocabulary results; the old run on the 1st falls past the cap.
-  assert.equal(summary.examResultsAdded, 12)
+  // c from story exams and ten new vocabulary results; the old run on the 1st falls past the cap.
+  assert.equal(summary.examResultsAdded, 11)
+  // b's newer result replaces the one here; a's older one does not.
+  assert.equal(summary.examResultsUpdated, 1)
 })
 
 test('an imported story keeps only the fields a story has, leaving out ones of the wrong type', () => {

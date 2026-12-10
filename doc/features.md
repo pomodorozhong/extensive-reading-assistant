@@ -117,7 +117,7 @@ When an update is available, choose **Reload** in the update message to load the
 - A story not here is added.
 - A story already here gains the backup's marks and definitions. A word known on one side and saved (unknown) on the other stays saved; a definition already here is kept.
 - A story whose ID is here but whose text differs keeps the text here and gains only marks and definitions for words it has none for. The summary counts these.
-- Read stories are combined, each story keeps its newer exam result, and vocabulary exam results are merged by date, keeping the latest 30.
+- Read stories are combined, each story keeps its newer exam result (the summary counts replaced ones separately from added ones), and vocabulary exam results are merged by date, keeping the latest 30.
 
 A file that is not a backup, is malformed, or comes from a newer version of the app is refused with a message, and nothing changes. A story field the app does not know, or one with a value of the wrong type, is left out rather than saved. If saving the import fails, for example because browser storage is full, nothing changes either. Importing the same file twice adds nothing the second time.
 

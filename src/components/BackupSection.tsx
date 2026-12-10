@@ -34,6 +34,8 @@ function summaryLines(summary: ImportSummary): string[] {
       `${count(summary.removedSourcesAdded, 'Vocabulary entry', 'Vocabulary entries')} from removed stories added`,
     summary.readAdded && `${count(summary.readAdded, 'story', 'stories')} marked read`,
     summary.examResultsAdded && `${count(summary.examResultsAdded, 'exam result')} added`,
+    summary.examResultsUpdated &&
+      `${count(summary.examResultsUpdated, 'story exam result')} replaced by a newer one`,
   ].filter((line): line is string => Boolean(line))
 }
 
