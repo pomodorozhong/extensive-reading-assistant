@@ -1,4 +1,4 @@
-import type { Settings, Story } from '../types.ts'
+import { CEFR_LEVELS, type Settings, type Story } from '../types.ts'
 import { classifyWord } from './cefr.ts'
 import { callGemini } from './generate.ts'
 import type { ExamQuestion } from './progress.ts'
@@ -7,6 +7,7 @@ import { normalizeWord, tokenize } from './tokenize.ts'
 import { sourceSentence, type VocabularyWord } from './vocabulary.ts'
 
 export const READING_QUESTION_COUNT = 4
+export const STORY_WORD_QUESTION_COUNT = 5
 
 export function shuffled<T>(items: readonly T[]): T[] {
   const copy = items.slice()
@@ -171,6 +172,37 @@ export function storyCandidates(stories: Story[]): Candidate[] {
   return candidates
 }
 
+/**
+ * One story's words for its exam: the words saved in it first, then its unsaved words above A1, hardest
+ * first, so a story with few saved words still gets a full quiz. Known words are left out, and so are
+ * words the story only ever spells with a capital, such as names, days, and months.
+ */
+export function storyWordCandidates(story: Story): Candidate[] {
+  const tokens = tokenize(story.body)
+  const seen = new Set<string>()
+  const saved: Candidate[] = []
+  const harder: { candidate: Candidate; rank: number }[] = []
+  let offset = 0
+  for (const token of tokens) {
+    const start = offset
+    offset += token.value.length
+    // The first lowercase occurrence, so a word at the start of a sentence still reads naturally as an option.
+    if (token.type !== 'word' || seen.has(token.key) || token.value !== token.value.toLowerCase()) continue
+    seen.add(token.key)
+    const mark = story.wordMarks[token.key]
+    if (mark === 'known') continue
+    const candidate = { key: token.key, word: token.value, sentence: sourceSentence(story.body, start, offset), story: story.title }
+    if (mark === 'unknown') {
+      saved.push(candidate)
+      continue
+    }
+    const level = classifyWord(token.key)
+    if (level && level !== 'A1') harder.push({ candidate, rank: CEFR_LEVELS.indexOf(level) })
+  }
+  const hardestFirst = shuffled(harder).sort((a, b) => b.rank - a.rank)
+  return [...shuffled(saved), ...hardestFirst.map((entry) => entry.candidate)]
+}
+
 async function resolve(candidates: Candidate[], wanted: number, maxTries: number): Promise<VocabularyTarget[]> {
   const found: VocabularyTarget[] = []
   for (const candidate of candidates.slice(0, maxTries)) {
@@ -222,6 +254,65 @@ export async function buildVocabularyExam(
           ? 'Mark a few more words as unknown while reading, then try again.'
           : 'Read a few more stories so there are enough words to ask about.',
     }
+  }
+  return { ok: true, questions }
+}
+
+const BLANK = '_____'
+
+function wordPattern(word: string): RegExp {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  return new RegExp(`(?<![\\p{L}\\p{N}'’])${escaped}(?![\\p{L}\\p{N}'’])`, 'giu')
+}
+
+/**
+ * Fill-in-the-blank questions on a story's own words: a sentence from the story with the word blanked,
+ * and the word among three other words from the story. The answer is the story's own word, so no
+ * dictionary sense can make a question wrong. Wrong options never appear in the sentence itself.
+ */
+export function makeStoryClozeQuestions(story: Story, count = STORY_WORD_QUESTION_COUNT): ExamQuestion[] {
+  const candidates = storyWordCandidates(story)
+  // Wrong options: the story's saved and harder words first, then its other words of three letters or more.
+  const fallback = new Set<string>()
+  for (const token of tokenize(story.body)) {
+    if (token.type === 'word' && token.value === token.value.toLowerCase() && token.value.length >= 3) {
+      fallback.add(token.value)
+    }
+  }
+  const preferred = candidates.map((candidate) => candidate.word)
+
+  const questions: ExamQuestion[] = []
+  // One question per sentence, so one question never shows another's answer.
+  const usedSentences = new Set<string>()
+  for (const target of candidates) {
+    if (questions.length >= count) break
+    if (usedSentences.has(target.sentence)) continue
+    const pattern = wordPattern(target.word)
+    const blanked = target.sentence.replace(pattern, BLANK)
+    if (!blanked.includes(BLANK)) continue
+    const fits = (word: string) => word !== target.word && !wordPattern(word).test(target.sentence)
+    const wrong = [...new Set([...shuffled(preferred.filter(fits)), ...shuffled([...fallback].filter(fits))])].slice(0, 3)
+    if (wrong.length < 3) continue
+    const options = shuffled([target.word, ...wrong])
+    usedSentences.add(target.sentence)
+    questions.push({
+      question: `Which word fits the blank? “${blanked}”`,
+      options,
+      correct: options.indexOf(target.word),
+      explanation: `From “${story.title}”: “${target.sentence}”`,
+      word: target.word,
+      sentence: target.sentence,
+      story: story.title,
+    })
+  }
+  return questions
+}
+
+/** The exam after a story: fill-in-the-blank questions on its own words, so it needs no Gemini key. */
+export async function buildStoryWordExam(story: Story, count = STORY_WORD_QUESTION_COUNT): Promise<QuestionsResult> {
+  const questions = makeStoryClozeQuestions(story, count)
+  if (questions.length === 0) {
+    return { ok: false, message: 'Save a few words while reading this story, then try again.' }
   }
   return { ok: true, questions }
 }
