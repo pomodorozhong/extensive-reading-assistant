@@ -52,8 +52,6 @@ export type Settings = {
   /** Debugging: show example words in the fixture articles as marked unknown, so exams have words to use. */
   addExampleVocabulary: boolean
   showVocabularyReport: boolean
-  /** Debugging: show the "How this story was made" card (saved choices, model, and prompts) in Story View. */
-  showGenerationDetails: boolean
   /** Story View's text size in pixels, set with A− and A+. */
   readingSize: number
   /** Story View's font, set with its font menu. */

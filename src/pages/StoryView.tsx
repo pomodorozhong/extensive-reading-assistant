@@ -20,7 +20,6 @@ import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ExamButton } from '../components/ExamButton'
 import { StoryChips } from '../components/StoryChips'
-import { StoryGenerationDetails } from '../components/StoryGenerationDetails'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
 import { lookupDefinition, preloadShards } from '../lib/dictionary'
@@ -66,7 +65,6 @@ function StoryReader({ id }: { id: string | undefined }) {
   const [searchParams] = useSearchParams()
   const [story, setStory] = useState<Story | undefined>(() => (id ? getStory(id) : undefined))
   const [showVocabularyReport] = useState(() => loadSettings().showVocabularyReport)
-  const [showGenerationDetails] = useState(() => loadSettings().showGenerationDetails)
   const [readingSize, setReadingSize] = useState(() => loadSettings().readingSize)
   const [readingFont, setReadingFont] = useState<ReadingFont>(() => loadSettings().readingFont)
   // A lookup is 'pending' for its first moments and 'slow' once it is worth a spinner.
@@ -555,7 +553,6 @@ function StoryReader({ id }: { id: string | undefined }) {
           </article>
           {/* The chips above the title show the main choices, so the full record is a debugging aid.
               A fixture's topic only labels it as debug content; it was not generated. */}
-          {showGenerationDetails && !isDebugFixture(story.id) && <StoryGenerationDetails story={story} />}
           {showVocabularyReport && <VocabularyReport body={story.body} level={story.level} />}
         </div>
 
