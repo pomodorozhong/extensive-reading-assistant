@@ -7,6 +7,9 @@ const wordnetRoot = path.dirname(require.resolve('wordnet/package.json'))
 const dbDir = path.join(wordnetRoot, 'db')
 const outDir = path.join(process.cwd(), 'public', 'dictionary')
 const learnerSensesPath = path.join(process.cwd(), 'data', 'dictionary', 'learner-senses.json')
+const cefrPaths = ['cefrj-vocabulary-profile-1.5.csv', 'octanove-vocabulary-profile-c1c2-1.0.csv'].map((file) =>
+  path.join(process.cwd(), 'data', 'cefr', file),
+)
 
 const POS_FILES = [
   { index: 'index.noun', data: 'data.noun', pos: 'n' },
@@ -87,10 +90,10 @@ for (const file of POS_FILES) {
 /** @type {Map<string, string[]>} */
 const sensesByWord = new Map()
 
-/** @type {Map<string, { gloss: string, score: number, name: boolean }>} */
+/** @type {Map<string, { gloss: string, pos: string, score: number, name: boolean }>} */
 const best = new Map()
 // The most frequent sense that is not a name, for words whose best entry is one.
-/** @type {Map<string, { gloss: string, score: number }>} */
+/** @type {Map<string, { gloss: string, pos: string, score: number }>} */
 const bestCommon = new Map()
 
 for (const file of POS_FILES) {
@@ -109,12 +112,17 @@ for (const file of POS_FILES) {
     sensesByWord.set(`${key}:${parsed.pos}`, synsets.map((synset) => synset?.gloss ?? ''))
     const current = best.get(key)
     if (!current || parsed.tagSenseCount > current.score) {
-      best.set(key, { gloss: first.gloss, score: parsed.tagSenseCount, name: first.capitalized.has(parsed.lemma) })
+      best.set(key, {
+        gloss: first.gloss,
+        pos: parsed.pos,
+        score: parsed.tagSenseCount,
+        name: first.capitalized.has(parsed.lemma),
+      })
     }
     const common = synsets.find((synset) => synset && !synset.capitalized.has(parsed.lemma))
     const currentCommon = bestCommon.get(key)
     if (common && (!currentCommon || parsed.tagSenseCount > currentCommon.score)) {
-      bestCommon.set(key, { gloss: common.gloss, score: parsed.tagSenseCount })
+      bestCommon.set(key, { gloss: common.gloss, pos: parsed.pos, score: parsed.tagSenseCount })
     }
   }
 }
@@ -136,15 +144,18 @@ function addEntry(word, key, gloss) {
   shards.get(shard)[key] = gloss
 }
 
-for (const [word, { gloss, name }] of best) {
+// Each word's ordinary entry: the one shown for a word met in lowercase, which is not a name.
+/** @type {Map<string, { gloss: string, pos: string }>} */
+const ordinary = new Map()
+for (const [word, { gloss, pos, name }] of best) {
   if (!name) {
-    addEntry(word, word, gloss)
+    ordinary.set(word, { gloss, pos })
     continue
   }
   addEntry(word, nameKey(word), gloss)
   const common = bestCommon.get(word)
   if (common) {
-    addEntry(word, word, common.gloss)
+    ordinary.set(word, { gloss: common.gloss, pos: common.pos })
   }
 }
 
@@ -152,16 +163,80 @@ for (const [word, { gloss, name }] of best) {
 // duration" and "battery" a group of guns. data/dictionary/learner-senses.json names, for such
 // words, a WordNet sense by part of speech and rank, or gives a short gloss of its own; the first
 // entry for a word replaces its ordinary entry. A name's entry ("Banks") is left as it is.
-const learnerSenses = JSON.parse(fs.readFileSync(learnerSensesPath, 'utf8'))
-for (const [word, [entry]] of Object.entries(learnerSenses)) {
-  let gloss = entry.gloss
-  if (entry.sense !== undefined) {
-    gloss = sensesByWord.get(`${word}:${entry.pos}`)?.[entry.sense - 1]
-    if (!gloss) {
-      throw new Error(`learner-senses.json: "${word}" has no ${entry.pos} sense ${entry.sense} in WordNet`)
+const learnerSenses = new Map(Object.entries(JSON.parse(fs.readFileSync(learnerSensesPath, 'utf8'))))
+function learnerGloss(word, entry) {
+  if (entry.sense === undefined) {
+    return entry.gloss
+  }
+  const gloss = sensesByWord.get(`${word}:${entry.pos}`)?.[entry.sense - 1]
+  if (!gloss) {
+    throw new Error(`learner-senses.json: "${word}" has no ${entry.pos} sense ${entry.sense} in WordNet`)
+  }
+  return gloss
+}
+for (const [word, [entry]] of learnerSenses) {
+  ordinary.set(word, { gloss: learnerGloss(word, entry), pos: entry.pos })
+}
+
+// A word's verb meaning: its learner entry for the verb, or WordNet's first verb sense.
+function verbGloss(word) {
+  const entry = learnerSenses.get(word)?.find((candidate) => candidate.pos === 'v')
+  return entry ? learnerGloss(word, entry) : sensesByWord.get(`${word}:v`)?.[0]
+}
+
+// "-ed" forms with their own adjective or noun entry, and "-ing" forms with their own adjective
+// entry, show their verb instead, since a reader mostly meets them as verbs: "justified" was
+// "having words so spaced that lines have straight even margins", and "sounding" "appearing to be
+// as specified". An "-ing" noun is left alone: it is often used as one ("its funding"), and its
+// entry ("the act of observing") still explains the verb. Forms the bundled CEFR
+// lists give as adjectives or nouns keep their own entry (tired, interesting, building, daunting).
+const learnerNonVerbs = new Set()
+for (const cefrPath of cefrPaths) {
+  for (const line of fs.readFileSync(cefrPath, 'utf8').split('\n').slice(1)) {
+    const [headwords, pos] = line.split(',')
+    if (pos === 'adjective' || pos === 'noun') {
+      headwords.split('/').forEach((headword) => learnerNonVerbs.add(headword.toLowerCase()))
     }
   }
+}
+
+function baseVerb(word) {
+  const match = /^(.+?)(ed|ing)$/.exec(word)
+  if (!match || word.length < 5) {
+    return undefined
+  }
+  const stem = match[1]
+  // A verb ending in consonant, vowel, consonant doubles the last letter ("hat", "hatted"), so
+  // "hated" is "hate" before "hat". Matches verbStems in src/lib/dictionary.ts.
+  const candidates = /[^aeiou][aeiou][^aeiouwxy]$/.test(stem) ? [`${stem}e`, stem] : [stem, `${stem}e`]
+  if (stem.length > 1 && stem.at(-1) === stem.at(-2)) candidates.push(stem.slice(0, -1))
+  if (match[2] === 'ed' && stem.endsWith('i')) candidates.push(`${stem.slice(0, -1)}y`)
+  if (match[2] === 'ing' && stem.endsWith('y')) candidates.push(`${stem.slice(0, -1)}ie`)
+  return candidates.find((candidate) => sensesByWord.has(`${candidate}:v`))
+}
+
+for (const [word, entry] of ordinary) {
+  if (entry.pos === 'v' || sensesByWord.has(`${word}:v`) || learnerNonVerbs.has(word) || learnerSenses.has(word)) {
+    continue
+  }
+  if (word.endsWith('ing') && entry.pos === 'n') {
+    continue
+  }
+  const base = baseVerb(word)
+  if (base) {
+    addEntry(word, `${word}@${entry.pos}`, entry.gloss)
+    ordinary.set(word, { gloss: verbGloss(base), pos: 'v' })
+  }
+}
+
+// A word whose ordinary entry is not a verb keeps its verb meaning under "word@v", so a past or
+// "-ing" form finds the verb ("named" reaches "name" the verb, not the noun).
+for (const [word, { gloss, pos }] of ordinary) {
   addEntry(word, word, gloss)
+  const verb = pos === 'v' ? undefined : verbGloss(word)
+  if (verb) {
+    addEntry(word, `${word}@v`, verb)
+  }
 }
 
 fs.mkdirSync(outDir, { recursive: true })

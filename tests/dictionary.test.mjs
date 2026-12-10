@@ -63,7 +63,6 @@ test('lookups that already succeeded keep the same entry', async () => {
     ['cats', 'cat'],
     ['stories', 'story'],
     ['running', 'running'],
-    ['walked', 'walk'],
     ['garden', 'garden'],
     ['dog’s', 'dog'],
   ]) {
@@ -162,6 +161,32 @@ test('everyday words show their learner meaning, and inflected forms find it too
 test('a learner meaning leaves a name entry as it is', async () => {
   await assertResolves('Banks', 'Banks')
   assert.notEqual(await gloss('Banks'), await gloss('bank'))
+})
+
+// The base word's ordinary entry is a noun for these (a walk, hate, a name), so a past or
+// "-ing" form showed the noun.
+test('past and -ing forms with no entry of their own show the verb', async () => {
+  for (const [word, verb] of [
+    ['walked', 'walk@v'],
+    ['hated', 'hate@v'],
+    ['named', 'name@v'],
+    ['questioned', 'question@v'],
+    ['slid', 'slide@v'],
+  ]) {
+    await assertResolves(word, verb)
+  }
+})
+
+// Their own WordNet entry was an adjective or noun a reader rarely means: "justified" was about
+// page margins, "sounding" "appearing to be as specified".
+test('-ed words and -ing adjectives show their verb unless the CEFR lists give them as adjectives or nouns', async () => {
+  for (const [word, verb] of [['justified', 'justify@v'], ['sounding', 'sound@v'], ['maimed', 'maim@v']]) {
+    const expected = (await gloss(verb)) ?? (await gloss(verb.replace('@v', '')))
+    assert.deepEqual(await lookupDefinition(word, loadBundled), { ok: true, text: expected }, word)
+  }
+  for (const word of ['tired', 'interesting', 'building', 'funding', 'watching', 'rose', 'wound']) {
+    await assertResolves(word, word)
+  }
 })
 
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {

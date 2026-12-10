@@ -7,6 +7,6 @@ Each key is a word as WordNet spells it (lowercase). Its value is a list of entr
 - `sense`: the rank of a WordNet sense of that part of speech, counting from 1, as listed in WordNet's index files; or
 - `gloss`: a short meaning written for learners, used when no WordNet sense is plain enough or the word is missing from WordNet (*café*, *jeans*).
 
-`node scripts/build-dictionary.mjs` applies the first entry of each word to its ordinary dictionary entry, so it is the meaning shown for that word and its inflected forms. A name's entry, such as *Banks* the botanist, is left as it is. The build fails if a `sense` does not exist.
+`node scripts/build-dictionary.mjs` applies the first entry of each word to its ordinary dictionary entry, so it is the meaning shown for that word and its inflected forms. When that entry is not a verb, the word's verb meaning (an entry with `"pos": "v"`, or WordNet's first verb sense) is also stored, so past and *-ing* forms such as *named* still show the verb. A name's entry, such as *Banks* the botanist, is left as it is. The build fails if a `sense` does not exist.
 
 After changing this file, run `npm run audit:dictionary` to see which glosses in the audit sample changed.

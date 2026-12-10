@@ -73,6 +73,26 @@ function grammarGloss(word: string): string | undefined {
   return Object.hasOwn(GRAMMAR_WORDS, normalize(word)) ? GRAMMAR_WORDS[normalize(word)] : undefined
 }
 
+// A past or "-ing" form, such as "named", "barked", "running", or "slid".
+function isVerbForm(normalized: string): boolean {
+  return (
+    Boolean(IRREGULAR[normalized]) ||
+    (normalized.endsWith('ed') && normalized.length > 4) ||
+    (normalized.endsWith('ing') && normalized.length > 5) ||
+    (!normalized.endsWith('s') && lemmatize.verb(normalized) !== normalized)
+  )
+}
+
+// The forms to try for a verb, with "hate" before "hat" for "hated": a verb ending in consonant,
+// vowel, consonant doubles its last letter ("hatted"). Matches baseVerb in the build script.
+function verbStems(normalized: string, forms: string[]): string[] {
+  const stem = /^(.+?)(?:ed|ing)$/.exec(normalized)?.[1]
+  if (!stem || !/[^aeiou][aeiou][^aeiouwxy]$/.test(stem)) {
+    return forms
+  }
+  return unique([`${stem}e`, ...forms])
+}
+
 export function dictionaryForms(word: string): string[] {
   const normalized = normalize(word)
   const forms: string[] = []
@@ -191,10 +211,18 @@ export async function lookupDefinition(
     }
   }
 
+  // A past or "-ing" form with no entry of its own tries each form's verb meaning ("name@v")
+  // before the form's ordinary entry, which may be a noun: "named" is the verb, not "a language
+  // unit". The build stores "word@v" only for words whose ordinary entry is not a verb.
+  const normalized = normalize(word)
+  const afterSurface = forms.indexOf(normalized) + 1
+  const verbKeys = isVerbForm(normalized) ? verbStems(normalized, forms).map((form) => `${form}@v`) : []
+  const ordinary = [...forms.slice(0, afterSurface), ...verbKeys, ...forms.slice(afterSurface)]
+
   // A name is tried right after its form, or only once no form has an ordinary entry.
   const keys = mayBeName
-    ? forms.flatMap((form) => [nameKey(form), form])
-    : [...forms, ...forms.map(nameKey)]
+    ? ordinary.flatMap((form) => (form.endsWith('@v') ? [form] : [nameKey(form), form]))
+    : [...ordinary, ...forms.map(nameKey)]
 
   try {
     for (const key of keys) {
