@@ -1,6 +1,5 @@
 import { ArrowLeftIcon, Cross2Icon } from '@radix-ui/react-icons'
 import {
-  Badge,
   Button,
   Container,
   Dialog,
@@ -19,9 +18,9 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ExamButton } from '../components/ExamButton'
-import { StoryChips } from '../components/StoryChips'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
+import { TEXT_TYPE_INFO } from '../lib/generation-options'
 import { lookupDefinition, preloadShards } from '../lib/dictionary'
 import { loadProgress } from '../lib/progress'
 import {
@@ -33,6 +32,7 @@ import {
   isReadingFont,
 } from '../lib/reading-type'
 import type { ReadingFont } from '../lib/reading-type'
+import { isStarterStory } from '../lib/starter-stories'
 import { getStory, loadSettings, saveSettings, updateWordExplanation, updateWordMark } from '../lib/storage'
 import { splitSectionBreaks, tokenize } from '../lib/tokenize'
 import type { Story, WordMark } from '../types'
@@ -54,6 +54,31 @@ function useSidePanel() {
 const BOTTOM_BAR_HEIGHT = 72
 
 type WordEntry = { key: string; sample: string; index: number }
+
+/**
+ * The line above the title, after 美幸's mockup: level and text type as small accent tags, then the
+ * reading time and word count as grey text. Starter stories and debug fixtures lead with their own tag.
+ */
+function StoryMeta({ story, read }: { story: Story; read: boolean }) {
+  const words = story.body.split(/\s+/u).filter((word) => /\p{L}/u.test(word)).length
+  const notes = [
+    story.readingMinutes && `About ${story.readingMinutes} min`,
+    `${words.toLocaleString()} words`,
+    read && 'Read',
+  ].filter(Boolean)
+  return (
+    <div className="story-meta text-caption text-secondary">
+      {isStarterStory(story.id) && <span className="story-tag story-tag-example">Example</span>}
+      {isDebugFixture(story.id) && <span className="story-tag story-tag-debug">Debug fixture</span>}
+      <span className="story-tag">
+        <VisuallyHidden>Vocabulary level: </VisuallyHidden>
+        {story.level}
+      </span>
+      {story.textType && <span className="story-tag">{TEXT_TYPE_INFO[story.textType].label}</span>}
+      <span>{notes.join(' · ')}</span>
+    </div>
+  )
+}
 
 export function StoryView() {
   const { id } = useParams()
@@ -389,8 +414,8 @@ function StoryReader({ id }: { id: string | undefined }) {
                 }
               }}
             >
-              <span className="text-body">{entry.sample}</span>
-              <span className="glossary-definition text-subheadline text-secondary">
+              <span className="glossary-word text-subheadline">{entry.sample}</span>
+              <span className="glossary-definition text-footnote text-secondary">
                 {loadingKeys[entry.key] === 'pending' ? (
                   ' '
                 ) : loadingKeys[entry.key] === 'slow' ? (
@@ -447,11 +472,7 @@ function StoryReader({ id }: { id: string | undefined }) {
                 My Stories
               </Link>
             </Button>
-            <Flex align="center" gap="2" wrap="wrap" mb="4">
-              <StoryChips story={story} />
-              {isDebugFixture(story.id) && <Badge size="2" color="amber" radius="full">Debug fixture</Badge>}
-              {loadProgress().read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
-            </Flex>
+            <StoryMeta story={story} read={loadProgress().read.includes(story.id)} />
             <Heading size={{ initial: '7', sm: '8' }} className="story-title">
               {story.title}
             </Heading>

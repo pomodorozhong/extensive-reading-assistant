@@ -1,11 +1,11 @@
-import { Badge, Button, Card, Container, Flex, Heading, Text } from '@radix-ui/themes'
+import { Button, Container } from '@radix-ui/themes'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { StoryChips } from '../components/StoryChips'
 import { isDebugFixture } from '../lib/debug-fixtures'
 import { loadProgress, type Progress } from '../lib/progress'
 import { STARTER_STORIES, isStarterStory } from '../lib/starter-stories'
 import { loadVisibleStories } from '../lib/storage'
+import { splitSectionBreaks } from '../lib/tokenize'
 import type { Story } from '../types'
 
 function formatDate(iso: string): string {
@@ -16,37 +16,34 @@ function formatDate(iso: string): string {
   return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-function StoryCard({ story, progress }: { story: Story; progress: Progress }) {
-  const starter = isStarterStory(story.id)
+/** The story's opening as one line of text, ending on a whole word; the card's CSS clamps it. */
+function excerpt(body: string): string {
+  const text = splitSectionBreaks(body.slice(0, 900)).join(' ').replace(/\s+/g, ' ').trim()
+  return body.length > 900 ? `${text.replace(/\s+\S*$/u, '')}…` : text
+}
+
+/**
+ * A card from 美幸's mockup: the title, a long excerpt, then one grey line with the level, length, date,
+ * and the reader's progress. In a row, cards keep a fixed width and snap into place as it scrolls.
+ */
+function StoryCard({ story, progress, inRow = false }: { story: Story; progress: Progress; inRow?: boolean }) {
+  const result = progress.readingResults[story.id]
+  const meta = [
+    isDebugFixture(story.id) && 'Debug fixture',
+    story.level,
+    story.readingMinutes && `${story.readingMinutes} min`,
+    !isStarterStory(story.id) && formatDate(story.createdAt),
+    progress.read.includes(story.id) && 'Read',
+    result && `Exam ${result.score}/${result.total}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <Card asChild>
-      <Link to={`/stories/${story.id}`} className="card-link">
-        <Flex justify="between" align="start" gap="3">
-          <div>
-            {isDebugFixture(story.id) && <Badge size="2" color="amber" radius="full" mb="1">Debug fixture</Badge>}
-            <Heading size="4" mb="1">
-              {story.title}
-            </Heading>
-            {!starter && (
-              <Text as="p" size="2" color="gray" mb="2">
-                {formatDate(story.createdAt)}
-              </Text>
-            )}
-            <Flex gap="2" wrap="wrap" mt={starter ? '2' : undefined}>
-              <StoryChips story={story} />
-            </Flex>
-          </div>
-          <Flex gap="2" wrap="wrap" justify="end" className="story-card-badges">
-            {progress.read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
-            {progress.readingResults[story.id] && (
-              <Badge size="2" color="gray" radius="full">
-                Exam {progress.readingResults[story.id].score}/{progress.readingResults[story.id].total}
-              </Badge>
-            )}
-          </Flex>
-        </Flex>
-      </Link>
-    </Card>
+    <Link to={`/stories/${story.id}`} className={inRow ? 'card-link story-card story-card-in-row' : 'card-link story-card'}>
+      <strong className="story-card-title">{story.title}</strong>
+      <span className="story-card-excerpt">{excerpt(story.body)}</span>
+      <span className="story-card-meta">{meta}</span>
+    </Link>
   )
 }
 
@@ -64,41 +61,51 @@ export function MyStories() {
   }, [hash])
 
   return (
-    <Container size="2" px="4">
-      <Heading size="7" mb="2">
-        My Stories
-      </Heading>
-      <Text as="p" color="gray" mb="5">
-        Saved stories stay on this device.
-      </Text>
+    <Container size="4" maxWidth="1024px" px="4" className="shelf-page">
+      <p className="page-eyebrow">Your reading shelf</p>
+      <h1 className="page-title">My Stories</h1>
+      <p className="page-subtitle">Saved stories stay on this device.</p>
 
-      {stories.length === 0 ? (
-        <Flex direction="column" gap="3" align="start">
-          <Text>No stories of your own yet.</Text>
-          <Button asChild>
-            <Link to="/new">Generate a story</Link>
-          </Button>
-        </Flex>
-      ) : (
-        <Flex direction="column" gap="3">
-          {stories.map((story) => (
-            <StoryCard key={story.id} story={story} progress={progress} />
-          ))}
-        </Flex>
-      )}
+      <section aria-labelledby="saved-stories-heading" className="shelf-section">
+        <div className="shelf-section-head">
+          <h2 className="page-section-title" id="saved-stories-heading">
+            Saved stories
+          </h2>
+          {stories.length > 0 && <span className="shelf-count">{stories.length} saved</span>}
+        </div>
+        {stories.length === 0 ? (
+          <div className="shelf-empty">
+            <p>No stories of your own yet.</p>
+            <Button asChild size="1" variant="outline" color="gray">
+              <Link to="/new">Generate a story</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="story-card-grid">
+            {stories.map((story) => (
+              <StoryCard key={story.id} story={story} progress={progress} />
+            ))}
+          </div>
+        )}
+      </section>
 
-      <section id="starter-stories" aria-labelledby="starter-stories-heading" className="starter-stories">
-        <Heading as="h2" size="5" mb="1" id="starter-stories-heading">
-          Starter stories
-        </Heading>
-        <Text as="p" color="gray" mb="4">
-          Four short stories, one for each level from A1 to B2, ready to read. No Gemini key needed.
-        </Text>
-        <Flex direction="column" gap="3">
+      <section id="starter-stories" aria-labelledby="starter-stories-heading" className="shelf-section starter-stories">
+        <div className="shelf-section-head">
+          <div>
+            <h2 className="page-section-title" id="starter-stories-heading">
+              Starter stories
+            </h2>
+            <p className="page-section-note">
+              Four short stories, one for each level from A1 to B2, ready to read. No Gemini key needed.
+            </p>
+          </div>
+          <span className="shelf-count">{starters.length} stories</span>
+        </div>
+        <div className="story-card-row">
           {starters.map((story) => (
-            <StoryCard key={story.id} story={story} progress={progress} />
+            <StoryCard key={story.id} story={story} progress={progress} inRow />
           ))}
-        </Flex>
+        </div>
       </section>
     </Container>
   )

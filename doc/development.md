@@ -45,7 +45,9 @@ Saved words point back to their story by token position: each Vocabulary source 
 
 ## Text styles and panel spacing
 
-Panel text uses a small set of text styles modeled on SwiftUI's, defined at the top of `src/index.css`: `text-title3`, `text-headline`, `text-body`, `text-callout`, `text-subheadline`, `text-footnote`, and `text-caption`, each with one size, weight, and line height, plus `text-secondary` for grey secondary text. Use these classes for new panel text instead of picking Radix `size` and `weight` props one by one, so the hierarchy reads the same on every screen. Story View's Vocabulary card is the first user; the other screens will move to them as they take on 美幸's look.
+Panel text uses a small set of text styles modeled on SwiftUI's, defined at the top of `src/index.css`: `text-title3`, `text-headline`, `text-body`, `text-callout`, `text-subheadline`, `text-footnote`, and `text-caption`, each with one size, weight, and line height, plus `text-secondary` for grey secondary text. Use these classes for new panel text instead of picking Radix `size` and `weight` props one by one, so the hierarchy reads the same on every screen. Story View's Vocabulary card and My Stories use them; the other screens will move to them as they take on 美幸's look.
+
+Screens with 美幸's look start with the same heading: `page-eyebrow` (a small uppercase line), `page-title`, and `page-subtitle`, with `page-section-title` for each section's heading. My Stories is the first; reuse them on Vocabulary and the other screens.
 
 Story panels share one padding, `--panel-padding` (16 px, then 24 px from 640 px wide and 32 px from 1024 px), so panels side by side start their contents at the same height. It is set in pixels because Radix defines its `--space-*` values on its own root element, not on `:root`.
 

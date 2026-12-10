@@ -1,5 +1,5 @@
 import { CheckIcon, HamburgerMenuIcon } from '@radix-ui/react-icons'
-import { Button, DropdownMenu, Flex, IconButton, Text } from '@radix-ui/themes'
+import { DropdownMenu, Flex, IconButton } from '@radix-ui/themes'
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { loadVocabulary } from '../lib/storage'
@@ -14,11 +14,9 @@ const NAV = [
   { to: '/settings', label: 'Settings' },
 ] as const
 
-function navVariant(pathname: string, to: string): 'soft' | 'ghost' {
-  if (to === '/stories') {
-    return pathname.startsWith('/stories') ? 'soft' : 'ghost'
-  }
-  return pathname === to ? 'soft' : 'ghost'
+// My Stories stays current while a story is open.
+function isCurrent(pathname: string, to: string): boolean {
+  return to === '/stories' ? pathname.startsWith('/stories') : pathname === to
 }
 
 export function Layout() {
@@ -32,19 +30,15 @@ export function Layout() {
       <header className="app-header">
         <Flex align="center" justify="between" gap="3" className="app-header-inner">
           <Link to="/" className="brand">
-            <Text weight="medium" size="3">
-              Extensive Reading
-            </Text>
+            Extensive Reading
           </Link>
 
           <nav className="nav-desktop" aria-label="Main navigation">
-            <Flex gap="2" align="center">
-              {NAV.map((item) => (
-                <Button key={item.to} asChild variant={navVariant(pathname, item.to)} size="2">
-                  <NavLink to={item.to}>{item.label}</NavLink>
-                </Button>
-              ))}
-            </Flex>
+            {NAV.map((item) => (
+              <NavLink key={item.to} to={item.to} className={isCurrent(pathname, item.to) ? 'nav-link is-current' : 'nav-link'}>
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
 
           <div className="nav-menu-btn">

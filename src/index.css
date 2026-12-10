@@ -62,11 +62,14 @@ body {
   top: 0;
   z-index: 10;
   background: var(--color-background);
-  border-bottom: 1px solid var(--gray-a5);
+  border-bottom: 1px solid #e5e7eb;
 }
 
+/* 56 px tall plus the border: Story View's sticky Vocabulary card is placed for a 57 px header. */
 .app-header-inner {
+  box-sizing: border-box;
   width: min(1024px, calc(100% - 32px));
+  min-height: 56px;
   margin: 0 auto;
   padding: 12px 0;
 }
@@ -74,6 +77,9 @@ body {
 .brand {
   color: inherit;
   text-decoration: none;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .card-link {
@@ -91,8 +97,33 @@ body {
   display: none;
 }
 
+/* The mockup's nav: plain grey text links; the current page is darker. */
 .nav-desktop {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.nav-link {
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: #202124;
+}
+
+.nav-link.is-current {
+  color: #202124;
+  font-weight: 500;
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 
 .nav-menu-link[aria-current='page']:not([data-highlighted]) {
@@ -407,8 +438,27 @@ body {
   white-space: pre-wrap;
 }
 
-.settings-form {
-  max-width: 36rem;
+.settings-page {
+  padding-top: 8px;
+}
+
+.settings-panels {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: var(--panel-padding);
+}
+
+/* Switch labels are inline by default, which drops their top margin. */
+.settings-panel label.rt-Text {
+  display: block;
 }
 
 .settings-field-label {
@@ -437,8 +487,11 @@ body {
   border: 0;
 }
 
-/* Story View follows 美幸's 2026-11 mockup: white panels with thin grey borders on a warm grey page. */
-.app-shell:has(.story-page) {
+/*
+ * Story View, My Stories, and Settings follow 美幸's 2026-11 mockup: white panels with thin grey borders
+ * on a warm grey page.
+ */
+.app-shell:has(.story-page, .shelf-page, .settings-page) {
   background: #f5f5f4;
 }
 
@@ -458,15 +511,210 @@ body {
   padding: var(--panel-padding);
 }
 
+/* Page headings from the mockup: a small uppercase line, the title, and a grey line under it. */
+.page-eyebrow {
+  margin: 0 0 8px;
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+}
+
+.page-subtitle {
+  margin: 8px 0 0;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.page-section-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.page-section-note {
+  margin: 4px 0 0;
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* My Stories, after the mockup: saved stories in a grid, starter stories in a row that scrolls sideways. */
+.shelf-page {
+  padding-top: 8px;
+}
+
+.shelf-section {
+  margin-top: 32px;
+}
+
+.shelf-section + .shelf-section {
+  margin-top: 40px;
+}
+
+.starter-stories {
+  scroll-margin-top: var(--space-5);
+}
+
+.shelf-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.shelf-count {
+  flex-shrink: 0;
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.shelf-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px;
+  border: 1px dashed #d1d5db;
+  border-radius: 8px;
+  background: var(--color-panel-solid);
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.shelf-empty p {
+  margin: 0;
+}
+
+.story-card-grid {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .story-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .story-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The row runs to the page edges, so cards scroll out of view there rather than at the padding. */
+.story-card-row {
+  display: flex;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 0 16px 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+}
+
+.story-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: var(--color-panel-solid);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.story-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+.story-card-in-row {
+  flex: 0 0 256px;
+  scroll-snap-align: start;
+}
+
+.story-card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.story-card-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 14;
+  overflow: hidden;
+  margin-top: 8px;
+  color: #4b5563;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* The meta line sits at the bottom, so cards in a row line up whatever their excerpt length. */
+.story-card-meta {
+  margin-top: auto;
+  padding-top: 12px;
+  color: #6b7280;
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .story-title {
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 400;
   letter-spacing: -0.01em;
 }
 
+/* The line above the title: level and text type as small accent tags, then grey notes. */
+.story-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.story-tag {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--accent-3);
+  color: var(--accent-11);
+}
+
+.story-tag-example {
+  background: var(--violet-3);
+  color: var(--violet-11);
+}
+
+.story-tag-debug {
+  background: var(--amber-3);
+  color: var(--amber-11);
+}
+
 .reading-toolbar {
   flex-wrap: wrap;
-  margin-top: var(--space-4);
+  margin-top: 24px;
   padding: var(--space-3) 0;
   border-top: 1px solid #e5e7eb;
   border-bottom: 1px solid #e5e7eb;
@@ -585,16 +833,16 @@ body {
 
 /* Margins, not a flex gap, so the meaning area adds no space while it is empty (Reading mode). */
 .vocab-card > :not(:first-child):not(:empty) {
-  margin-top: var(--space-3);
+  margin-top: 20px;
 }
 
 .vocab-status {
-  padding-top: var(--space-3);
+  padding-top: 20px;
   border-top: 1px solid #f3f4f6;
 }
 
 .vocab-exam {
-  padding-top: var(--space-3);
+  padding-top: 20px;
   border-top: 1px solid #f3f4f6;
 }
 
@@ -669,6 +917,11 @@ body {
 .glossary-item:focus-visible {
   outline: 2px solid var(--accent-9);
   outline-offset: 2px;
+}
+
+.glossary-word {
+  display: block;
+  font-weight: 500;
 }
 
 .glossary-definition {
@@ -1491,12 +1744,6 @@ body {
   }
 }
 
-.starter-stories {
-  margin-top: var(--space-7);
-  scroll-margin-top: var(--space-5);
-}
-
-.story-card-badges,
 .exam-review-badge {
   flex-shrink: 0;
 }
