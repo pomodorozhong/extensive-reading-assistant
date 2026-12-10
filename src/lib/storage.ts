@@ -25,7 +25,6 @@ export const DEFAULT_SETTINGS: Settings = {
   addExampleVocabulary: false,
   showVocabularyReport: false,
   showGenerationDetails: false,
-  offerExamAfterStory: true,
   readingSize: DEFAULT_READING_SIZE,
   readingFont: 'serif',
 }
@@ -70,7 +69,6 @@ export function loadSettings(): Settings {
       addExampleVocabulary: parsed.showDebugFixtures === true && parsed.addExampleVocabulary === true,
       showVocabularyReport: parsed.showVocabularyReport === true,
       showGenerationDetails: parsed.showGenerationDetails === true,
-      offerExamAfterStory: parsed.offerExamAfterStory !== false,
       readingSize: normalizeReadingSize(parsed.readingSize),
       readingFont: isReadingFont(parsed.readingFont) ? parsed.readingFont : DEFAULT_SETTINGS.readingFont,
       apiBaseUrl:

@@ -1,8 +1,7 @@
-import { ArrowLeftIcon, Cross2Icon, EyeNoneIcon, EyeOpenIcon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, Cross2Icon } from '@radix-ui/react-icons'
 import {
   Badge,
   Button,
-  Card,
   Container,
   Dialog,
   Flex,
@@ -11,14 +10,16 @@ import {
   Progress,
   Select,
   Spinner,
+  Switch,
   Text,
   Tooltip,
+  VisuallyHidden,
 } from '@radix-ui/themes'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ExamButton } from '../components/ExamButton'
 import { StoryChips } from '../components/StoryChips'
-import { StoryFinish } from '../components/StoryFinish'
 import { StoryGenerationDetails } from '../components/StoryGenerationDetails'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
@@ -35,9 +36,9 @@ import {
 import type { ReadingFont } from '../lib/reading-type'
 import { getStory, loadSettings, saveSettings, updateWordExplanation, updateWordMark } from '../lib/storage'
 import { splitSectionBreaks, tokenize } from '../lib/tokenize'
-import type { Story } from '../types'
+import type { Story, WordMark } from '../types'
 
-// Wide enough for the story and the side panel; the panel moves below the story otherwise.
+// Wide enough for the story and the Vocabulary card beside it; narrower screens use the bottom bar instead.
 const SIDE_PANEL_QUERY = '(min-width: 941px)'
 
 function subscribeToSidePanelQuery(onChange: () => void) {
@@ -57,7 +58,7 @@ type WordEntry = { key: string; sample: string; index: number }
 
 export function StoryView() {
   const { id } = useParams()
-  // A new key starts the page fresh, so lookups and the open note never carry over between stories.
+  // A new key starts the page fresh, so lookups and the open meaning never carry over between stories.
   return <StoryReader key={id} id={id} />
 }
 
@@ -71,12 +72,12 @@ function StoryReader({ id }: { id: string | undefined }) {
   // A lookup is 'pending' for its first moments and 'slow' once it is worth a spinner.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, 'pending' | 'slow'>>({})
   const [lookupErrors, setLookupErrors] = useState<Record<string, string>>({})
+  // The word whose meaning is shown; only ever set in Review mode.
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
-  const [tallNoteIndex, setTallNoteIndex] = useState<number | null>(null)
-  // On wide screens the clicked word's meaning shows in the side Dictionary card
-  // instead of a note under the word.
+  // Wide screens show the Vocabulary card beside the story; narrow ones the bottom bar and its dictionary.
   const sidePanel = useSidePanel()
-  // Reading mode keeps the meanings in the word list hidden; Review mode shows them.
+  // Reading mode (the default): tapping a word only saves it, and no meaning or word list shows.
+  // Review mode: tapping also shows the meaning, and the list shows every saved word's meaning.
   const [reviewMode, setReviewMode] = useState(false)
   // On narrow screens, Review words opens the word list in a bottom sheet.
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -88,23 +89,13 @@ function StoryReader({ id }: { id: string | undefined }) {
   const pendingLookups = useRef(new Set<string>())
   const storyRef = useRef(story)
   const bodyRef = useRef<HTMLDivElement>(null)
-  const noteRef = useRef<HTMLSpanElement>(null)
-  const noteSpaceRef = useRef<HTMLSpanElement>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
   const tokens = useMemo(() => tokenize(story?.body ?? ''), [story?.body])
   const activeToken = activeIndex === null ? undefined : tokens[activeIndex]
   const activeKey = activeToken?.type === 'word' ? activeToken.key : undefined
   const explanation = activeKey ? story?.explanations[activeKey] : undefined
   const error = activeKey ? lookupErrors[activeKey] : undefined
   const loading = activeKey ? loadingKeys[activeKey] : undefined
-  // The note stays closed while a lookup is pending, so a fast lookup opens it once,
-  // with the definition already in place.
-  const noteOpen = loading !== 'pending'
-  const inlineNoteOpen = noteOpen && !sidePanel
-  // Once a note has shown the spinner, it keeps a two-line minimum so a short
-  // definition replacing the spinner does not move the text again.
-  if (loading === 'slow' && tallNoteIndex !== activeIndex) {
-    setTallNoteIndex(activeIndex)
-  }
 
   const unknownEntries = useMemo(() => {
     if (!story) {
@@ -120,6 +111,12 @@ function StoryReader({ id }: { id: string | undefined }) {
     })
     return entries
   }, [story, tokens])
+
+  // The Vocabulary card can scroll on its own, so keep the highlighted row in view.
+  useEffect(() => {
+    if (!sidePanel || activeIndex === null) return
+    document.querySelector('.vocab-card .word-row.is-active')?.scrollIntoView({ block: 'nearest' })
+  }, [sidePanel, activeIndex])
 
   // How much of the story has scrolled into view, for the bottom bar on narrow screens.
   useEffect(() => {
@@ -139,7 +136,7 @@ function StoryReader({ id }: { id: string | undefined }) {
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
-  }, [sidePanel, tokens])
+  }, [sidePanel, tokens, readingSize, readingFont])
 
   useLayoutEffect(() => {
     const target = searchParams.get('word')
@@ -169,40 +166,15 @@ function StoryReader({ id }: { id: string | undefined }) {
     return preloadShards(keys)
   }, [tokens])
 
+  // On narrow screens the dictionary opens at the bottom of the screen; keep the tapped word above it.
   useLayoutEffect(() => {
-    if (activeIndex === null || !inlineNoteOpen) return
-    const body = bodyRef.current
-    const note = noteRef.current
-    const space = noteSpaceRef.current
+    if (sidePanel || activeIndex === null) return
     const word = document.getElementById(`word-${activeIndex}`)
-    if (!body || !note || !space || !word) return
-
-    function positionNote() {
-      if (!body || !note || !space || !word) return
-      const wordRect = word.getBoundingClientRect()
-      const bodyRect = body.getBoundingClientRect()
-      // A zero-width spacer extends the line below its baseline. The note is
-      // positioned separately so it cannot change which words fit on that line.
-      space.style.height = `${wordRect.height + note.getBoundingClientRect().height + 4}px`
-      note.style.top = `${wordRect.bottom - bodyRect.top + 2}px`
-      note.style.visibility = 'visible'
-    }
-
-    positionNote()
-    let frame = 0
-    const observer = new ResizeObserver(() => {
-      // Updating the spacer also resizes the body. Defer those writes to avoid
-      // changing an observed element during the observer's delivery cycle.
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(positionNote)
-    })
-    observer.observe(body)
-    observer.observe(note)
-    return () => {
-      observer.disconnect()
-      cancelAnimationFrame(frame)
-    }
-  }, [activeIndex, inlineNoteOpen])
+    const bottom = bottomRef.current
+    if (!word || !bottom) return
+    const overlap = word.getBoundingClientRect().bottom + 12 - bottom.getBoundingClientRect().top
+    if (overlap > 0) window.scrollBy({ top: overlap, behavior: 'smooth' })
+  }, [activeIndex, sidePanel, explanation, loading])
 
   if (!story) {
     return (
@@ -263,14 +235,66 @@ function StoryReader({ id }: { id: string | undefined }) {
     }
   }
 
-  function openWord(key: string, index: number) {
-    // Looking a word up only shows its meaning; the reader decides whether to track it.
+  function setMark(key: string, mark: WordMark | undefined) {
     const latest = storyRef.current
-    if (!latest) {
-      return
-    }
+    if (!latest || latest.wordMarks[key] === mark) return
+    const next = updateWordMark(latest.id, key, mark)
+    if (!next) return
+    storyRef.current = next
+    setStory(next)
+  }
+
+  function showMeaning(key: string, index: number) {
+    const latest = storyRef.current
+    if (!latest) return
     setActiveIndex(index)
     void lookupWord(key, latest)
+  }
+
+  function closeMeaning() {
+    if (activeIndex !== null) {
+      document.getElementById(`word-${activeIndex}`)?.focus({ preventScroll: true })
+    }
+    setActiveIndex(null)
+  }
+
+  // A tap always saves the word. In Reading mode nothing else shows, and tapping a saved word
+  // again clears it, so a stray tap is easy to undo and never counts as knowing the word.
+  // In Review mode the tap also shows the meaning; tapping the shown word again closes it.
+  function tapWord(key: string, index: number) {
+    const latest = storyRef.current
+    if (!latest) return
+    const saved = latest.wordMarks[key] === 'unknown'
+
+    if (reviewMode) {
+      if (!saved) setMark(key, 'unknown')
+      if (activeIndex === index) {
+        closeMeaning()
+      } else {
+        showMeaning(key, index)
+      }
+      return
+    }
+
+    if (saved) {
+      setMark(key, undefined)
+    } else {
+      setMark(key, 'unknown')
+      // Look the meaning up now, so it is ready in Review mode.
+      if (storyRef.current) void lookupWord(key, storyRef.current)
+    }
+  }
+
+  function changeMode(review: boolean) {
+    setReviewMode(review)
+    if (!review) setActiveIndex(null)
+  }
+
+  // Closing the sheet without picking a word goes back to Reading mode, since no meaning is left
+  // on screen for Hide meanings to hide.
+  function changeSheetOpen(open: boolean) {
+    setSheetOpen(open)
+    if (!open && !pickedFromSheet.current) changeMode(false)
   }
 
   // Kept in Settings, so the next story opens with the same text size and font.
@@ -280,68 +304,60 @@ function StoryReader({ id }: { id: string | undefined }) {
     saveSettings({ ...loadSettings(), ...change })
   }
 
-  function closeNote() {
-    if (activeIndex !== null) {
-      document.getElementById(`word-${activeIndex}`)?.focus({ preventScroll: true })
-    }
-    setActiveIndex(null)
+  function meaningText(key: string): ReactNode {
+    const state = loadingKeys[key]
+    if (state === 'slow') return <><Spinner size="1" /> Looking up…</>
+    // Keeps its place, with no text, while a fast lookup finishes.
+    if (state === 'pending') return ' '
+    return lookupErrors[key] ?? story?.explanations[key] ?? 'No definition saved.'
   }
 
-  // The meaning stays open after either mark, so the reader sees the change and can undo it.
-  function markWord(key: string, mark: 'known' | 'unknown') {
-    const latest = storyRef.current
-    if (!latest || latest.wordMarks[key] === mark) return
-    if (mark === 'known' && latest.wordMarks[key] !== 'unknown') return
-    const next = updateWordMark(latest.id, key, mark)
-    if (!next) return
-    storyRef.current = next
-    setStory(next)
-  }
-
-  function glossBody(): ReactNode {
-    if (loading === 'slow') return <><Spinner size="1" /> Looking up…</>
-    // A side card keeps its place, with no text, while a fast lookup finishes.
-    if (loading === 'pending') return '\u00a0'
-    return error ?? explanation ?? 'No definition saved.'
-  }
-
-  function glossActions(key: string): ReactNode {
+  function retryButton(key: string): ReactNode {
+    if (!error || loading) return null
     return (
-      <>
-        {loading ? (
-          // Holds Retry's place so the row wraps the same way if the lookup fails.
-          <span className="gloss-action gloss-action-placeholder" aria-hidden="true">
-            Retry
-          </span>
-        ) : error && (
-          <button
-            type="button"
-            className="gloss-action"
-            onClick={() => {
-              const latest = storyRef.current
-              if (latest) {
-                void lookupWord(key, latest, true)
-              }
-            }}
-          >
-            Retry
-          </button>
-        )}
-        {story?.wordMarks[key] === 'unknown' ? (
-          <button type="button" className="gloss-action" onClick={() => markWord(key, 'known')}>
-            Unsave
-          </button>
-        ) : (
-          <button type="button" className="gloss-action" onClick={() => markWord(key, 'unknown')}>
-            Save
-          </button>
-        )}
-      </>
+      <button
+        type="button"
+        className="gloss-action"
+        onClick={() => {
+          const latest = storyRef.current
+          if (latest) void lookupWord(key, latest, true)
+        }}
+      >
+        Retry
+      </button>
+    )
+  }
+
+  // The shown word and its meaning: in the Vocabulary card on wide screens, at the bottom on narrow ones.
+  function dictionary(): ReactNode {
+    if (activeToken?.type !== 'word') return null
+    return (
+      <div
+        id="word-dictionary"
+        className="word-dictionary"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            closeMeaning()
+          }
+        }}
+      >
+        <button type="button" className="word-dictionary-close" aria-label="Close meaning" onClick={closeMeaning}>
+          <Cross2Icon />
+        </button>
+        <Heading as="h3" size="3" className="word-dictionary-word">
+          {activeToken.value}
+        </Heading>
+        <Text as="p" size="2" mt="1" className="word-dictionary-body">
+          {meaningText(activeToken.key)}
+        </Text>
+        {retryButton(activeToken.key)}
+      </div>
     )
   }
 
   function goToWord(entry: WordEntry) {
-    openWord(entry.key, entry.index)
+    showMeaning(entry.key, entry.index)
     requestAnimationFrame(() => {
       const word = document.getElementById(`word-${entry.index}`)
       word?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -349,13 +365,18 @@ function StoryReader({ id }: { id: string | undefined }) {
     })
   }
 
-  // Both modes lay the list out the same way, so switching modes moves nothing.
-  // Tapping a word still looks it up.
-  function wordList(showMeanings: boolean, inSheet = false) {
+  // Shown only in Review mode. Tapping a word in the list finds it in the story and shows its meaning.
+  function wordList(inSheet = false) {
     return (
-      <Flex direction="column" gap="3">
+      <Flex direction="column" gap="1" className="word-list">
         {unknownEntries.map((entry) => (
-          <Flex key={entry.key} gap="3" align="start" justify="between">
+          <Flex
+            key={entry.key}
+            gap="3"
+            align="start"
+            justify="between"
+            className={activeToken?.type === 'word' && activeToken.key === entry.key ? 'word-row is-active' : 'word-row'}
+          >
             <button
               type="button"
               className="glossary-item"
@@ -373,112 +394,117 @@ function StoryReader({ id }: { id: string | undefined }) {
               <Text weight="medium" size="2">
                 {entry.sample}
               </Text>
-              {/* Reading mode keeps the meaning in place but covers each line with a grey bar. */}
-              <span
-                className={showMeanings ? 'glossary-definition' : 'glossary-definition is-hidden'}
-                aria-hidden={showMeanings ? undefined : true}
-              >
-                <span>
-                  {loadingKeys[entry.key] === 'pending' ? (
-                    '\u00a0'
-                  ) : loadingKeys[entry.key] === 'slow' ? (
-                    <><Spinner size="1" /> Looking up…</>
-                  ) : (
-                    lookupErrors[entry.key] ?? story?.explanations[entry.key] ??
-                    'Tap to look up a definition.'
-                  )}
-                </span>
+              <span className="glossary-definition">
+                {loadingKeys[entry.key] === 'pending' ? (
+                  ' '
+                ) : loadingKeys[entry.key] === 'slow' ? (
+                  <><Spinner size="1" /> Looking up…</>
+                ) : (
+                  lookupErrors[entry.key] ?? story?.explanations[entry.key] ?? 'Tap to look up a definition.'
+                )}
               </span>
             </button>
-            {/* Hidden, not removed, in Reading mode so the rows keep their width. */}
-            <span className={showMeanings ? undefined : 'glossary-unsave-hidden'}>
-              <Tooltip content="Unsave">
-                <IconButton
-                  size="1"
-                  variant="ghost"
-                  color="gray"
-                  aria-label={`Unsave ${entry.sample}`}
-                  onClick={() => markWord(entry.key, 'known')}
-                >
-                  <Cross2Icon />
-                </IconButton>
-              </Tooltip>
-            </span>
+            <Tooltip content="Learned">
+              <IconButton
+                size="1"
+                variant="ghost"
+                color="gray"
+                aria-label={`Learned ${entry.sample}: remove it`}
+                onClick={() => setMark(entry.key, 'known')}
+              >
+                <Cross2Icon />
+              </IconButton>
+            </Tooltip>
           </Flex>
         ))}
       </Flex>
     )
   }
 
+  function modeSwitch(): ReactNode {
+    return (
+      <Text as="label" size="1" color="gray">
+        <Flex align="center" gap="2">
+          {reviewMode ? 'Review mode' : 'Reading mode'}
+          <Switch size="1" color="gray" highContrast checked={reviewMode} onCheckedChange={changeMode} aria-label="Show meanings" />
+        </Flex>
+      </Text>
+    )
+  }
+
   const wordCount = `${unknownEntries.length} ${unknownEntries.length === 1 ? 'word' : 'words'}`
+  const status =
+    unknownEntries.length === 0
+      ? 'Tap a word in the story to save it.'
+      : reviewMode
+        ? `${wordCount} saved`
+        : `${wordCount} saved · meanings hidden`
 
   return (
-    <Container size="4" maxWidth="1024px" px="4" className={sidePanel ? undefined : 'story-page-with-bar'}>
-      <Flex direction="column" gap="4">
-        <div>
-          <Button asChild variant="ghost" size="2" mb="3">
-            <Link to="/stories">
-              <ArrowLeftIcon />
-              My Stories
-            </Link>
-          </Button>
-          <Heading size="7" mb="2">{story.title}</Heading>
-          <Flex align="center" gap="2" wrap="wrap" mb="2">
-            <StoryChips story={story} />
-            {isDebugFixture(story.id) && <Badge size="2" color="amber" radius="full">Debug fixture</Badge>}
-            {loadProgress().read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
-          </Flex>
-          <Text as="p" size="2" color="gray">
-            Tap a word to see its meaning. Choose Save to highlight it and keep it in
-            Vocabulary until you unsave it.
-          </Text>
-          <Flex align="center" gap="2" mt="3" className="reading-toolbar" role="group" aria-label="Reading text">
-            <Text size="1" color="gray" mr="1" aria-hidden="true">
-              Text size
-            </Text>
-            <Button
-              type="button"
-              variant="outline"
-              color="gray"
-              size="1"
-              aria-label="Smaller text"
-              disabled={readingSize <= MIN_READING_SIZE}
-              onClick={() => changeReadingType({ readingSize: readingSize - 1 })}
-            >
-              A−
+    <Container size="4" maxWidth="1024px" px="4" className={sidePanel ? 'story-page' : 'story-page story-page-with-bar'}>
+      <div className="story-layout">
+        <div className="story-main">
+          <article className="story-panel story-article">
+            <Button asChild variant="ghost" size="1" color="gray" mb="4">
+              <Link to="/stories">
+                <ArrowLeftIcon />
+                My Stories
+              </Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              color="gray"
-              size="1"
-              aria-label="Larger text"
-              disabled={readingSize >= MAX_READING_SIZE}
-              onClick={() => changeReadingType({ readingSize: readingSize + 1 })}
-            >
-              A+
-            </Button>
-            <Select.Root
-              size="1"
-              value={readingFont}
-              onValueChange={(value) => {
-                if (isReadingFont(value)) changeReadingType({ readingFont: value })
-              }}
-            >
-              <Select.Trigger variant="surface" aria-label="Reading font" />
-              <Select.Content position="popper">
-                {READING_FONTS.map((font) => (
-                  <Select.Item key={font} value={font} style={{ fontFamily: READING_FONT_STACKS[font] }}>
-                    {READING_FONT_LABELS[font]}
-                  </Select.Item>
-                ))}
-              </Select.Content>
-            </Select.Root>
-          </Flex>
-        </div>
-
-        <div className="story-layout">
-          <div className="story-main">
+            <Heading size="7" mb="2">
+              {story.title}
+            </Heading>
+            <Flex align="center" gap="2" wrap="wrap">
+              <StoryChips story={story} />
+              {isDebugFixture(story.id) && <Badge size="2" color="amber" radius="full">Debug fixture</Badge>}
+              {loadProgress().read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
+            </Flex>
+            <Flex align="center" gap="2" className="reading-toolbar" role="group" aria-label="Reading text">
+              <Text size="1" color="gray" mr="1" aria-hidden="true">
+                Text size
+              </Text>
+              <Button
+                type="button"
+                variant="outline"
+                color="gray"
+                size="1"
+                aria-label="Smaller text"
+                disabled={readingSize <= MIN_READING_SIZE}
+                onClick={() => changeReadingType({ readingSize: readingSize - 1 })}
+              >
+                A−
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                color="gray"
+                size="1"
+                aria-label="Larger text"
+                disabled={readingSize >= MAX_READING_SIZE}
+                onClick={() => changeReadingType({ readingSize: readingSize + 1 })}
+              >
+                A+
+              </Button>
+              <Select.Root
+                size="1"
+                value={readingFont}
+                onValueChange={(value) => {
+                  if (isReadingFont(value)) changeReadingType({ readingFont: value })
+                }}
+              >
+                <Select.Trigger variant="surface" color="gray" aria-label="Reading font" />
+                <Select.Content position="popper">
+                  {READING_FONTS.map((font) => (
+                    <Select.Item key={font} value={font} style={{ fontFamily: READING_FONT_STACKS[font] }}>
+                      {READING_FONT_LABELS[font]}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            </Flex>
+            <p id="story-word-hint" className="visually-hidden">
+              Each word is a button. Choose a word to save it for review.
+            </p>
             <div
               className="story-body"
               ref={bodyRef}
@@ -499,190 +525,109 @@ function StoryReader({ id }: { id: string | undefined }) {
                   )
                 }
 
-                const mark = story.wordMarks[token.key]
+                const saved = story.wordMarks[token.key] === 'unknown'
                 const isActive = activeIndex === index
-                const className = [
-                  'story-word',
-                  mark === 'unknown' ? 'unknown' : '',
-                  isActive ? 'active' : '',
-                ].filter(Boolean).join(' ')
-                const showGloss = isActive && inlineNoteOpen
-                const showSideCard = isActive && sidePanel
+                const className = ['story-word', saved ? 'unknown' : '', isActive ? 'active' : '']
+                  .filter(Boolean)
+                  .join(' ')
 
                 return (
-                  <span key={`word-${index}`}>
-                    <button
-                      type="button"
-                      id={`word-${index}`}
-                      className={className}
-                      onClick={() => {
-                        if (isActive) {
-                          closeNote()
-                        } else {
-                          openWord(token.key, index)
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape' && isActive) {
-                          event.preventDefault()
-                          closeNote()
-                        }
-                      }}
-                      aria-label={`Look up ${token.value}`}
-                      aria-expanded={showGloss || showSideCard}
-                      aria-controls={
-                        showGloss ? `gloss-${index}` : showSideCard ? 'side-dictionary' : undefined
+                  <button
+                    key={`word-${index}`}
+                    type="button"
+                    id={`word-${index}`}
+                    className={className}
+                    onClick={() => tapWord(token.key, index)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && isActive) {
+                        event.preventDefault()
+                        closeMeaning()
                       }
-                    >
-                      {token.value}
-                    </button>
-                    {showGloss && (
-                      <span className="story-note-space" ref={noteSpaceRef} aria-hidden="true" />
-                    )}
-                    {showGloss && (
-                      <span
-                        className={tallNoteIndex === index ? 'inline-gloss inline-gloss-tall' : 'inline-gloss'}
-                        ref={noteRef}
-                        id={`gloss-${activeIndex}`}
-                        role="note"
-                        aria-label={`Definition of ${token.value}`}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') {
-                            event.preventDefault()
-                            closeNote()
-                          }
-                        }}
-                      >
-                        <span className="inline-gloss-word">{token.value}: </span>
-                        <span className="inline-gloss-body" aria-live="polite">
-                          {glossBody()}
-                        </span>
-                        <span className="inline-gloss-actions">
-                          {glossActions(token.key)}
-                          <button type="button" className="gloss-action" onClick={closeNote}>
-                            Close
-                          </button>
-                        </span>
-                      </span>
-                    )}
-                  </span>
+                    }}
+                    aria-pressed={saved}
+                    aria-describedby={index === 0 ? 'story-word-hint' : undefined}
+                    aria-expanded={reviewMode ? isActive : undefined}
+                    aria-controls={isActive ? 'word-dictionary' : undefined}
+                  >
+                    {token.value}
+                  </button>
                 )
               })}
             </div>
-            <div className="story-after">
-              <StoryFinish storyId={story.id} />
-              {/* The chips under the title show the main choices, so the full record is a debugging aid.
-                  A fixture's topic only labels it as debug content; it was not generated. */}
-              {showGenerationDetails && !isDebugFixture(story.id) && <StoryGenerationDetails story={story} />}
-              {showVocabularyReport && <VocabularyReport body={story.body} level={story.level} />}
-            </div>
-          </div>
-
-          {/* Narrow screens show meanings in notes under the words and the word list in the bottom bar's sheet. */}
-          {sidePanel && (
-            <aside className="story-side" aria-label="Dictionary and words in this story">
-              <Card
-                id="side-dictionary"
-                className="side-dictionary"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && activeToken) {
-                    event.preventDefault()
-                    closeNote()
-                  }
-                }}
-              >
-                <Text as="p" size="1" weight="bold" className="side-eyebrow">
-                  Dictionary
-                </Text>
-                {/* Always mounted, so screen readers announce each new word and its meaning. */}
-                <div aria-live="polite">
-                  {activeToken?.type === 'word' ? (
-                    <>
-                      <button
-                        type="button"
-                        className="side-dictionary-close"
-                        aria-label="Close definition"
-                        onClick={closeNote}
-                      >
-                        <Cross2Icon />
-                      </button>
-                      <Heading as="h2" size="4" mt="1" className="side-dictionary-word">
-                        {activeToken.value}
-                      </Heading>
-                      <Text as="p" size="2" mt="1" className="side-dictionary-body">
-                        {glossBody()}
-                      </Text>
-                      <Flex gap="3" wrap="wrap" mt="2">
-                        {glossActions(activeToken.key)}
-                      </Flex>
-                    </>
-                  ) : (
-                    <Text as="p" size="2" color="gray" mt="1">
-                      Tap a word in the story to see its meaning here.
-                    </Text>
-                  )}
-                </div>
-              </Card>
-              <Card className="glossary">
-                <Flex align="center" justify="between" gap="2" mb="1">
-                  <Heading as="h2" size="4">
-                    Saved words
-                  </Heading>
-                  {/* Not pressed is Reading mode, which hides the meanings; pressed is Review mode. */}
-                  {unknownEntries.length > 0 && (
-                    <Tooltip content={reviewMode ? 'Hide meanings' : 'Show meanings'}>
-                      <IconButton
-                        variant="soft"
-                        color={reviewMode ? undefined : 'gray'}
-                        aria-label="Show meanings"
-                        aria-pressed={reviewMode}
-                        onClick={() => setReviewMode((on) => !on)}
-                      >
-                        {reviewMode ? <EyeOpenIcon /> : <EyeNoneIcon />}
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </Flex>
-                <Text as="p" size="2" color="gray" mb={unknownEntries.length > 0 ? '3' : undefined}>
-                  {unknownEntries.length === 0 ? (
-                    'Nothing saved yet. Tap a word in the story and choose Save to keep it here.'
-                  ) : (
-                    // Both lines share one grid cell, so the taller one sets the height in both modes.
-                    <span className="glossary-mode-text">
-                      <span className={reviewMode ? 'is-off' : undefined} aria-hidden={reviewMode || undefined}>
-                        {wordCount} from this story. Meanings stay hidden so you can focus on reading.
-                      </span>
-                      <span className={reviewMode ? undefined : 'is-off'} aria-hidden={!reviewMode || undefined}>
-                        {wordCount} from this story. Choose × when you know a word.
-                      </span>
-                    </span>
-                  )}
-                </Text>
-                {unknownEntries.length > 0 && wordList(reviewMode)}
-              </Card>
-            </aside>
-          )}
+          </article>
+          {/* The chips above the title show the main choices, so the full record is a debugging aid.
+              A fixture's topic only labels it as debug content; it was not generated. */}
+          {showGenerationDetails && !isDebugFixture(story.id) && <StoryGenerationDetails story={story} />}
+          {showVocabularyReport && <VocabularyReport body={story.body} level={story.level} />}
         </div>
-      </Flex>
+
+        {sidePanel && (
+          <aside className="story-side" aria-label="Vocabulary">
+            <section className="story-panel vocab-card">
+              <Flex align="center" justify="between" gap="2">
+                <Heading as="h2" size="3">
+                  Vocabulary
+                </Heading>
+                {modeSwitch()}
+              </Flex>
+              <Text as="p" size="1" color="gray" className="vocab-status">
+                {status}
+              </Text>
+              {/* The shown word's row is highlighted in the list; this announces its meaning to screen readers. */}
+              <VisuallyHidden aria-live="polite">
+                {reviewMode && activeToken?.type === 'word' && (
+                  <>
+                    {activeToken.value}: {meaningText(activeToken.key)}
+                  </>
+                )}
+              </VisuallyHidden>
+              {reviewMode && unknownEntries.length > 0 && wordList()}
+              <div className="vocab-exam">
+                <ExamButton storyId={story.id} label="Take an exam" showLastScore />
+              </div>
+            </section>
+          </aside>
+        )}
+      </div>
 
       {!sidePanel && (
-        <div className="story-bottom-bar">
-          <div className="story-bottom-progress">
-            <Text size="2" color="gray">
-              <Text weight="bold" highContrast>{readPercent}%</Text> read
-              {unknownEntries.length > 0 && ` · ${wordCount}`}
-            </Text>
-            <Progress value={readPercent} size="1" aria-label="Reading progress" />
+        <div className="story-bottom" ref={bottomRef}>
+          <div aria-live="polite">{reviewMode && dictionary()}</div>
+          <div className="story-bottom-bar">
+            <div className="story-bottom-progress">
+              <Text size="2" color="gray">
+                <Text weight="bold" highContrast>{readPercent}%</Text> read
+                {unknownEntries.length > 0 && ` · ${wordCount}`}
+              </Text>
+              <Progress value={readPercent} size="1" color="gray" aria-label="Reading progress" />
+            </div>
+            <Flex gap="2" flexShrink="0">
+              {/* As in the mockup, this button is the mode switch on narrow screens. */}
+              {reviewMode ? (
+                <Button size="2" variant="outline" color="gray" highContrast onClick={() => changeMode(false)}>
+                  Hide meanings
+                </Button>
+              ) : unknownEntries.length > 0 && (
+                <Button
+                  size="2"
+                  variant="outline"
+                  color="gray"
+                  highContrast
+                  onClick={() => {
+                    changeMode(true)
+                    setSheetOpen(true)
+                  }}
+                >
+                  Review words
+                </Button>
+              )}
+              <ExamButton storyId={story.id} />
+            </Flex>
           </div>
-          {unknownEntries.length > 0 && (
-            <Button size="3" onClick={() => setSheetOpen(true)}>
-              Review words
-            </Button>
-          )}
         </div>
       )}
 
-      <Dialog.Root open={sheetOpen} onOpenChange={setSheetOpen}>
+      <Dialog.Root open={sheetOpen} onOpenChange={changeSheetOpen}>
         <Dialog.Content
           ref={sheetRef}
           className="word-sheet"
@@ -725,7 +670,7 @@ function StoryReader({ id }: { id: string | undefined }) {
               if (!drag || !sheet) return
               sheet.style.transition = ''
               sheet.style.transform = ''
-              if (drag.dy > 80 || (drag.onHandle && drag.dy < 4)) setSheetOpen(false)
+              if (drag.dy > 80 || (drag.onHandle && drag.dy < 4)) changeSheetOpen(false)
             }}
             onPointerCancel={() => {
               sheetDrag.current = null
@@ -740,11 +685,9 @@ function StoryReader({ id }: { id: string | undefined }) {
             </Dialog.Title>
           </div>
           <Dialog.Description size="2" color="gray" mb="3">
-            {unknownEntries.length > 0
-              ? 'Tap a word to find it in the story.'
-              : 'No words left to review.'}
+            {unknownEntries.length > 0 ? 'Tap a word to find it in the story.' : 'No words left to review.'}
           </Dialog.Description>
-          {wordList(true, true)}
+          {wordList(true)}
         </Dialog.Content>
       </Dialog.Root>
     </Container>

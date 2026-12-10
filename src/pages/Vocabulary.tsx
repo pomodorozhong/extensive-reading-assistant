@@ -23,7 +23,7 @@ export function Vocabulary() {
       </Text>
       {words.length === 0 ? (
         <Flex direction="column" gap="3" align="start">
-          <Text>No unknown words yet. While reading, tap a word and choose Save to add it here.</Text>
+          <Text>No unknown words yet. While reading, tap a word to save it here.</Text>
           <Button asChild><Link to="/stories">Open My Stories</Link></Button>
         </Flex>
       ) : (

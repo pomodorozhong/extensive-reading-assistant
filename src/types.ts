@@ -54,8 +54,6 @@ export type Settings = {
   showVocabularyReport: boolean
   /** Debugging: show the "How this story was made" card (saved choices, model, and prompts) in Story View. */
   showGenerationDetails: boolean
-  /** Open a short reading comprehension exam when the reader finishes a story. */
-  offerExamAfterStory: boolean
   /** Story View's text size in pixels, set with A− and A+. */
   readingSize: number
   /** Story View's font, set with its font menu. */
