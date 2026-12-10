@@ -51,6 +51,31 @@ body {
   }
 }
 
+/*
+ * Colours from 美幸's 2026-11 mockup, kept exact in light mode. Dark mode (a `.dark` Radix theme)
+ * swaps them for Radix tokens, so screens that use these names follow the theme.
+ */
+:root,
+.light,
+.light-theme {
+  --page-background: #f5f5f4;
+  --panel-border: #e5e7eb;
+  --panel-divider: #f3f4f6;
+  --reading-text: #1f2937;
+  --saved-word-background: #f0f1f2;
+  --saved-word-underline: #50555a;
+}
+
+.dark,
+.dark-theme {
+  --page-background: var(--gray-1);
+  --panel-border: var(--gray-a5);
+  --panel-divider: var(--gray-a3);
+  --reading-text: var(--gray-12);
+  --saved-word-background: var(--gray-a4);
+  --saved-word-underline: var(--gray-11);
+}
+
 .app-shell {
   min-height: 100svh;
   display: flex;
@@ -439,7 +464,7 @@ body {
 
 /* Story View follows 美幸's 2026-11 mockup: white panels with thin grey borders on a warm grey page. */
 .app-shell:has(.story-page) {
-  background: #f5f5f4;
+  background: var(--page-background);
 }
 
 /* The same 16px gap above the panels as at their sides. */
@@ -448,7 +473,7 @@ body {
 }
 
 .story-panel {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--panel-border);
   border-radius: 12px;
   background: var(--color-panel-solid);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
@@ -468,8 +493,8 @@ body {
   flex-wrap: wrap;
   margin-top: var(--space-4);
   padding: var(--space-3) 0;
-  border-top: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
+  border-top: 1px solid var(--panel-border);
+  border-bottom: 1px solid var(--panel-border);
 }
 
 .story-body {
@@ -478,7 +503,7 @@ body {
   padding-top: var(--space-5);
   line-height: 1.85;
   white-space: pre-wrap;
-  color: #1f2937;
+  color: var(--reading-text);
 }
 
 .story-section-break {
@@ -513,8 +538,8 @@ body {
 
 /* A saved word: grey fill and a dark underline, as in the mockup. */
 .story-word.unknown {
-  background: #f0f1f2;
-  box-shadow: inset 0 -2px 0 #50555a;
+  background: var(--saved-word-background);
+  box-shadow: inset 0 -2px 0 var(--saved-word-underline);
 }
 
 .story-word:focus-visible {
@@ -590,12 +615,12 @@ body {
 
 .vocab-status {
   padding-top: var(--space-3);
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--panel-divider);
 }
 
 .vocab-exam {
   padding-top: var(--space-3);
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--panel-divider);
 }
 
 .vocab-exam .rt-Button {
@@ -698,7 +723,7 @@ body {
   right: 0;
   bottom: 0;
   z-index: 10;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--panel-border);
   background: var(--color-panel-solid);
 }
 
