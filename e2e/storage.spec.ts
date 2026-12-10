@@ -37,7 +37,9 @@ test('moves a large localStorage library to IndexedDB, and word taps stay fast',
   await expect(word).toHaveAttribute('aria-pressed', 'true')
   const elapsed = Date.now() - started
   console.log(`word tap on a 400-story library: ${elapsed} ms`)
-  expect(elapsed).toBeLessThan(1000)
+  // The time includes Playwright's own round trips, so the limit is loose: it catches a save that
+  // rewrites the whole library again, not a slow CI machine.
+  expect(elapsed).toBeLessThan(2000)
 
   await page.reload()
   await expect(page.locator('.story-word').getByText('fishermen', { exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
