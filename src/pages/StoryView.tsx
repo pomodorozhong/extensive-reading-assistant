@@ -391,10 +391,8 @@ function StoryReader({ id }: { id: string | undefined }) {
                 }
               }}
             >
-              <Text weight="medium" size="2">
-                {entry.sample}
-              </Text>
-              <span className="glossary-definition">
+              <span className="text-body">{entry.sample}</span>
+              <span className="glossary-definition text-subheadline text-secondary">
                 {loadingKeys[entry.key] === 'pending' ? (
                   ' '
                 ) : loadingKeys[entry.key] === 'slow' ? (
@@ -423,12 +421,12 @@ function StoryReader({ id }: { id: string | undefined }) {
 
   function modeSwitch(): ReactNode {
     return (
-      <Text as="label" size="1" color="gray">
+      <label className="text-footnote text-secondary">
         <Flex align="center" gap="2">
           {reviewMode ? 'Review mode' : 'Reading mode'}
           <Switch size="1" color="gray" highContrast checked={reviewMode} onCheckedChange={changeMode} aria-label="Show meanings" />
         </Flex>
-      </Text>
+      </label>
     )
   }
 
@@ -451,14 +449,14 @@ function StoryReader({ id }: { id: string | undefined }) {
                 My Stories
               </Link>
             </Button>
-            <Heading size="7" mb="2">
-              {story.title}
-            </Heading>
-            <Flex align="center" gap="2" wrap="wrap">
+            <Flex align="center" gap="2" wrap="wrap" mb="4">
               <StoryChips story={story} />
               {isDebugFixture(story.id) && <Badge size="2" color="amber" radius="full">Debug fixture</Badge>}
               {loadProgress().read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
             </Flex>
+            <Heading size={{ initial: '7', sm: '8' }} className="story-title">
+              {story.title}
+            </Heading>
             <Flex align="center" gap="2" className="reading-toolbar" role="group" aria-label="Reading text">
               <Text size="1" color="gray" mr="1" aria-hidden="true">
                 Text size
@@ -565,14 +563,10 @@ function StoryReader({ id }: { id: string | undefined }) {
           <aside className="story-side" aria-label="Vocabulary">
             <section className="story-panel vocab-card">
               <Flex align="center" justify="between" gap="2">
-                <Heading as="h2" size="3">
-                  Vocabulary
-                </Heading>
+                <h2 className="text-headline">Vocabulary</h2>
                 {modeSwitch()}
               </Flex>
-              <Text as="p" size="1" color="gray" className="vocab-status">
-                {status}
-              </Text>
+              <p className="vocab-status text-footnote text-secondary">{status}</p>
               {/* The shown word's row is highlighted in the list; this announces its meaning to screen readers. */}
               <VisuallyHidden aria-live="polite">
                 {reviewMode && activeToken?.type === 'word' && (
