@@ -9,6 +9,7 @@ import {
   Heading,
   IconButton,
   Progress,
+  Select,
   Spinner,
   Text,
   Tooltip,
@@ -23,7 +24,16 @@ import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
 import { lookupDefinition, preloadShards } from '../lib/dictionary'
 import { loadProgress } from '../lib/progress'
-import { getStory, loadSettings, updateWordExplanation, updateWordMark } from '../lib/storage'
+import {
+  READING_FONTS,
+  READING_FONT_LABELS,
+  READING_FONT_STACKS,
+  MAX_READING_SIZE,
+  MIN_READING_SIZE,
+  isReadingFont,
+} from '../lib/reading-type'
+import type { ReadingFont } from '../lib/reading-type'
+import { getStory, loadSettings, saveSettings, updateWordExplanation, updateWordMark } from '../lib/storage'
 import { splitSectionBreaks, tokenize } from '../lib/tokenize'
 import type { Story } from '../types'
 
@@ -56,6 +66,8 @@ function StoryReader({ id }: { id: string | undefined }) {
   const [story, setStory] = useState<Story | undefined>(() => (id ? getStory(id) : undefined))
   const [showVocabularyReport] = useState(() => loadSettings().showVocabularyReport)
   const [showGenerationDetails] = useState(() => loadSettings().showGenerationDetails)
+  const [readingSize, setReadingSize] = useState(() => loadSettings().readingSize)
+  const [readingFont, setReadingFont] = useState<ReadingFont>(() => loadSettings().readingFont)
   // A lookup is 'pending' for its first moments and 'slow' once it is worth a spinner.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, 'pending' | 'slow'>>({})
   const [lookupErrors, setLookupErrors] = useState<Record<string, string>>({})
@@ -261,6 +273,13 @@ function StoryReader({ id }: { id: string | undefined }) {
     void lookupWord(key, latest)
   }
 
+  // Kept in Settings, so the next story opens with the same text size and font.
+  function changeReadingType(change: { readingSize?: number; readingFont?: ReadingFont }) {
+    if (change.readingSize !== undefined) setReadingSize(change.readingSize)
+    if (change.readingFont !== undefined) setReadingFont(change.readingFont)
+    saveSettings({ ...loadSettings(), ...change })
+  }
+
   function closeNote() {
     if (activeIndex !== null) {
       document.getElementById(`word-${activeIndex}`)?.focus({ preventScroll: true })
@@ -413,11 +432,58 @@ function StoryReader({ id }: { id: string | undefined }) {
             Tap a word to see its meaning. Choose Save to highlight it and keep it in
             Vocabulary until you unsave it.
           </Text>
+          <Flex align="center" gap="2" mt="3" className="reading-toolbar" role="group" aria-label="Reading text">
+            <Text size="1" color="gray" mr="1" aria-hidden="true">
+              Text size
+            </Text>
+            <Button
+              type="button"
+              variant="outline"
+              color="gray"
+              size="1"
+              aria-label="Smaller text"
+              disabled={readingSize <= MIN_READING_SIZE}
+              onClick={() => changeReadingType({ readingSize: readingSize - 1 })}
+            >
+              A−
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              color="gray"
+              size="1"
+              aria-label="Larger text"
+              disabled={readingSize >= MAX_READING_SIZE}
+              onClick={() => changeReadingType({ readingSize: readingSize + 1 })}
+            >
+              A+
+            </Button>
+            <Select.Root
+              size="1"
+              value={readingFont}
+              onValueChange={(value) => {
+                if (isReadingFont(value)) changeReadingType({ readingFont: value })
+              }}
+            >
+              <Select.Trigger variant="surface" aria-label="Reading font" />
+              <Select.Content position="popper">
+                {READING_FONTS.map((font) => (
+                  <Select.Item key={font} value={font} style={{ fontFamily: READING_FONT_STACKS[font] }}>
+                    {READING_FONT_LABELS[font]}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+          </Flex>
         </div>
 
         <div className="story-layout">
           <div className="story-main">
-            <div className="story-body" ref={bodyRef}>
+            <div
+              className="story-body"
+              ref={bodyRef}
+              style={{ fontSize: `${readingSize}px`, fontFamily: READING_FONT_STACKS[readingFont] }}
+            >
               {tokens.map((token, index) => {
                 if (token.type !== 'word') {
                   const parts = splitSectionBreaks(token.value, index === 0, index === tokens.length - 1)

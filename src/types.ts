@@ -1,3 +1,5 @@
+import type { ReadingFont } from './lib/reading-type.ts'
+
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
 export type CefrLevel = (typeof CEFR_LEVELS)[number]
@@ -54,6 +56,10 @@ export type Settings = {
   showGenerationDetails: boolean
   /** Open a short reading comprehension exam when the reader finishes a story. */
   offerExamAfterStory: boolean
+  /** Story View's text size in pixels, set with A− and A+. */
+  readingSize: number
+  /** Story View's font, set with its font menu. */
+  readingFont: ReadingFont
 }
 
 /** What was sent to the model, saved so a story's origin stays known after the prompt code changes. */

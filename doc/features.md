@@ -17,6 +17,8 @@ They read like any other story: dictionary lookups, marks, Vocabulary, and **Fin
 
 ### Section breaks
 
+A toolbar above the story sets its text size (**A−** and **A+**, 15–25 px, 18 px by default) and font (**Serif**, the default, **Sans**, or **Monospace**), following 美幸's 2026-11 mockup. The choice is kept in Settings, so every story opens with it; meanings in notes keep the app's own font and size.
+
 In Story View, a line holding only three or more `*`, `-`, or `_` (such as `***` or `* * *`), the Markdown way to separate sections, shows as a centered row of three dots instead of the literal characters. Gemini often writes one between letters or scenes, and *My New Pen Pal* uses one between its two letters. Everything else in the text, including dictionary lookups and saved word positions, works as before.
 
 ## Vocabulary

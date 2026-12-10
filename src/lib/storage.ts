@@ -2,6 +2,7 @@ import { CEFR_LEVELS, type CefrLevel, type Settings, type Story, type WordMark }
 import { DEBUG_FIXTURES, EXAMPLE_VOCABULARY, isDebugFixture } from './debug-fixtures.ts'
 import { DEFAULT_GENERATION_LEVEL, DEFAULT_MODEL } from './generation-options.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
+import { DEFAULT_READING_SIZE, isReadingFont, normalizeReadingSize } from './reading-type.ts'
 import { normalizeWord } from './tokenize.ts'
 import { reconcileVocabulary, type VocabularyWord } from './vocabulary.ts'
 
@@ -25,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showVocabularyReport: false,
   showGenerationDetails: false,
   offerExamAfterStory: true,
+  readingSize: DEFAULT_READING_SIZE,
+  readingFont: 'serif',
 }
 
 function isCefrLevel(value: unknown): value is CefrLevel {
@@ -68,6 +71,8 @@ export function loadSettings(): Settings {
       showVocabularyReport: parsed.showVocabularyReport === true,
       showGenerationDetails: parsed.showGenerationDetails === true,
       offerExamAfterStory: parsed.offerExamAfterStory !== false,
+      readingSize: normalizeReadingSize(parsed.readingSize),
+      readingFont: isReadingFont(parsed.readingFont) ? parsed.readingFont : DEFAULT_SETTINGS.readingFont,
       apiBaseUrl:
         !legacyOpenAi && typeof parsed.apiBaseUrl === 'string' && parsed.apiBaseUrl.trim()
           ? parsed.apiBaseUrl
