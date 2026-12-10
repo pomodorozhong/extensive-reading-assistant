@@ -182,6 +182,20 @@ test('exam progress merges read stories, the newer result per story, and the lat
   assert.equal(summary.examResultsAdded, 12)
 })
 
+test('an imported story keeps only the fields a story has, leaving out ones of the wrong type', () => {
+  const generation = { model: 'm', temperature: 1, minWords: 100, maxWords: 200, systemPrompt: 's', userPrompt: 'u' }
+  const text = JSON.stringify({
+    format: 'era-backup', version: 1,
+    stories: [
+      story('good', 'A story.', { topic: 'cats', textType: 'fable', tone: 'cozy', pointOfView: 'first', variedSentences: true, readingMinutes: 5, generation }),
+      story('bad', 'Another.', { topic: 3, textType: 123, tone: 'grim', pointOfView: 'second', variedSentences: 'yes', readingMinutes: 7, generation: 'x', extra: '<b>' }),
+    ],
+  })
+  const [good, bad] = parsed(text).stories
+  assert.deepEqual(good, story('good', 'A story.', { topic: 'cats', textType: 'fable', tone: 'cozy', pointOfView: 'first', variedSentences: true, readingMinutes: 5, generation }))
+  assert.deepEqual(bad, story('bad', 'Another.'))
+})
+
 test('rejects malformed and future-version files with a clear message', () => {
   const cases = [
     ['not json', /not valid JSON/],

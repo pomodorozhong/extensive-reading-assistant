@@ -1,5 +1,8 @@
-import { CEFR_LEVELS, type Settings, type Story, type WordMark } from '../types.ts'
+import {
+  CEFR_LEVELS, POINTS_OF_VIEW, TEXT_TYPES, TONES, type Settings, type Story, type StoryGeneration, type WordMark,
+} from '../types.ts'
 import { isDebugFixture } from './debug-fixtures.ts'
+import { READING_MINUTE_OPTIONS } from './generation-options.ts'
 import type { ExamResult, Progress } from './progress.ts'
 import { isReadingFont, normalizeReadingSize } from './reading-type.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
@@ -105,11 +108,34 @@ function parseStory(value: unknown, index: number): Story {
     fail(`${where} has no CEFR level.`)
   }
   if (typeof value.createdAt !== 'string') fail(`${where} has no creation date.`)
+  // Only the fields a story has are kept, and an optional one of the wrong type is left out, so a
+  // hand-edited file cannot store a value the pages do not expect.
   return {
-    ...(value as Story),
+    id: value.id,
+    title: value.title,
+    body: value.body,
+    level: value.level as Story['level'],
+    ...(typeof value.topic === 'string' ? { topic: value.topic } : {}),
+    ...(oneOf(TEXT_TYPES, value.textType) ? { textType: value.textType } : {}),
+    ...(oneOf(TONES, value.tone) ? { tone: value.tone } : {}),
+    ...(oneOf(POINTS_OF_VIEW, value.pointOfView) ? { pointOfView: value.pointOfView } : {}),
+    ...(typeof value.variedSentences === 'boolean' ? { variedSentences: value.variedSentences } : {}),
+    ...(oneOf(READING_MINUTE_OPTIONS, value.readingMinutes) ? { readingMinutes: value.readingMinutes } : {}),
+    ...(isGeneration(value.generation) ? { generation: value.generation } : {}),
+    createdAt: value.createdAt,
     wordMarks: marksRecord(value.wordMarks, where),
     explanations: stringRecord(value.explanations, where),
   }
+}
+
+function oneOf<T>(options: readonly T[], value: unknown): value is T {
+  return (options as readonly unknown[]).includes(value)
+}
+
+function isGeneration(value: unknown): value is StoryGeneration {
+  return isRecord(value) && typeof value.model === 'string' && typeof value.temperature === 'number' &&
+    typeof value.minWords === 'number' && typeof value.maxWords === 'number' &&
+    typeof value.systemPrompt === 'string' && typeof value.userPrompt === 'string'
 }
 
 function parseStarter(value: unknown, index: number): StarterMarks {
