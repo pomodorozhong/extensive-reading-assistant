@@ -11,6 +11,7 @@
 // first so the shards match the sources.
 import fs from 'node:fs'
 import { lookupDefinition } from '../src/lib/dictionary.ts'
+import { tagPartsOfSpeech } from '../src/lib/part-of-speech.ts'
 import { DEBUG_FIXTURES } from '../src/lib/debug-fixtures.ts'
 import { STARTER_STORIES } from '../src/lib/starter-stories.ts'
 import { tokenize } from '../src/lib/tokenize.ts'
@@ -34,7 +35,7 @@ for (const story of [...STARTER_STORIES, ...DEBUG_FIXTURES]) {
   const lowercaseKeys = new Set(
     tokens.filter((token) => token.type === 'word' && token.value === token.value.toLowerCase()).map((token) => token.key),
   )
-  stories.set(story.id, { tokens, lowercaseKeys })
+  stories.set(story.id, { tokens, lowercaseKeys, partsOfSpeech: tagPartsOfSpeech(story.body, tokens) })
 }
 
 async function lookUp(storyId, index, word) {
@@ -43,7 +44,10 @@ async function lookUp(storyId, index, word) {
   if (!token || token.type !== 'word' || token.value !== word) {
     throw new Error(`${storyId} token ${index} is not "${word}"`)
   }
-  const result = await lookupDefinition(token.key, loadBundled, { mayBeName: !story.lowercaseKeys.has(token.key) })
+  const result = await lookupDefinition(token.key, loadBundled, {
+    mayBeName: !story.lowercaseKeys.has(token.key),
+    partOfSpeech: story.partsOfSpeech.get(index),
+  })
   return result.ok ? result.text : result.message
 }
 

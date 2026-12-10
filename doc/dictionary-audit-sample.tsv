@@ -41,14 +41,14 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 40	starter-a2	498	help	OK	give help or assistance	I am happy to help you with your English.	give help or assistance	OK
 41	starter-b1	4	library	OK	a room where books are kept	The school library was silent, except for the sound of rain against the windows.	a room where books are kept	OK
 42	starter-b1	36	a	OK	The indefinite article; one, any, or each.	Leo sat alone at a wooden table, finishing his history project.	The indefinite article; one, any, or each.	OK
-43	starter-b1	48	project	P	communicate vividly	Leo sat alone at a wooden table, finishing his history project.	communicate vividly	P
+43	starter-b1	48	project	P	communicate vividly	Leo sat alone at a wooden table, finishing his history project.	any piece of work that is undertaken or attempted	OK
 44	starter-b1	70	froze	OK	stop moving or become immobilized	Leo froze.	stop moving or become immobilized	OK
 45	starter-b1	92	heart	W	the locus of feelings and intuitions	He stood up, his heart beating fast.	the hollow muscular organ located behind the sternum and between the lungs	OK
 46	starter-b1	102	toward	M	No dictionary entry for this word.	He walked toward the back aisle, where the shadows were deep and cold.	In the direction of.	OK
 47	starter-b1	134	shelf	OK	a support that consists of a horizontal surface for holding objects	Another book slid off the shelf, landing right at his feet.	a support that consists of a horizontal surface for holding objects	OK
 48	starter-b1	148	was	U	have the quality of being	It was an old, dusty diary.	Past form of "be" used with I, he, she, it, or one thing ("It was cold").	OK
 49	starter-b1	182	joke	OK	a humorous anecdote or remark intended to provoke laughter	"Not a joke," a thin, hollow voice replied from the darkness.	a humorous anecdote or remark intended to provoke laughter	OK
-50	starter-b1	216	near	OK	near in time or place or relationship	A faint, glowing mist hovered near the encyclopedias.	near in time or place or relationship	OK
+50	starter-b1	216	near	OK	near in time or place or relationship	A faint, glowing mist hovered near the encyclopedias.	not far distant in time or space or degree or circumstances	OK
 51	starter-b1	228	want	P	a state of extreme poverty	"What do you want?	feel or have a desire for	OK
 52	starter-b1	234	the	OK	The definite article; points to a specific person or thing.	"My story," the ghost sighed.	The definite article; points to a specific person or thing.	OK
 53	starter-b1	248	read	OK	interpret something that is written or printed	Please, read the last page.	interpret something that is written or printed	OK
@@ -62,7 +62,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 61	starter-b2	8	a	OK	The indefinite article; one, any, or each.	For years, I carried a cracked, sluggish smartphone that seemed to have a personality of its own.	The indefinite article; one, any, or each.	OK
 62	starter-b2	52	battery	W	group of guns or missile launchers operated together at one place	It was a relic of a different era, its battery fading faster than the sunset.	a device that produces electricity	OK
 63	starter-b2	68	often	OK	many times at short intervals	My friends often teased me about it.	many times at short intervals	OK
-64	starter-b2	86	watching	OK	the act of observing	"Seriously?" they would ask, watching me struggle to open a simple map app.	the act of observing	OK
+64	starter-b2	86	watching	OK	the act of observing	"Seriously?" they would ask, watching me struggle to open a simple map app.	look attentively	OK
 65	starter-b2	88	me	W	a state in New England	"Seriously?" they would ask, watching me struggle to open a simple map app.	The person who is speaking (after a verb or a word like "to").	OK
 66	starter-b2	122	laughed	OK	the sound of laughing	I always laughed it off, but deep down, I was stubborn.	produce laughter	OK
 67	starter-b2	130	deep	E	relatively deep or strong	I always laughed it off, but deep down, I was stubborn.	relatively deep or strong	E
@@ -82,14 +82,14 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 81	debug-cefr-a1	0	I	OK	The person who is speaking.	I live in a small town.	The person who is speaking.	OK
 82	debug-cefr-a1	12	There	W	in or at that place	There is a garden near my home.	In or at that place; "there is" and "there are" say that something exists.	OK
 83	debug-cefr-a1	14	is	U	have the quality of being	There is a garden near my home.	Form of "be" used with he, she, it, or one thing ("She is a teacher", "It is cold").	OK
-84	debug-cefr-a1	20	near	OK	near in time or place or relationship	There is a garden near my home.	near in time or place or relationship	OK
+84	debug-cefr-a1	20	near	OK	near in time or place or relationship	There is a garden near my home.	not far distant in time or space or degree or circumstances	OK
 85	debug-cefr-a1	32	with	M	No dictionary entry for this word.	I go there with my friend on Saturday.	Together with, or using ("with a friend", "with a pen").	OK
 86	debug-cefr-a1	36	friend	OK	a person you know well and regard with affection and trust	I go there with my friend on Saturday.	a person you know well and regard with affection and trust	OK
 87	debug-cefr-a1	44	take	W	carry out	We take water and some food.	get hold of something and carry it or bring it with you; also need an amount of time ("It takes an hour")	OK
 88	debug-cefr-a1	48	and	OK	Joins words or ideas together.	We take water and some food.	Joins words or ideas together.	OK
 89	debug-cefr-a1	70	sits	OK	be seated	A cat sits under a tree.	be seated	OK
 90	debug-cefr-a1	80	friend	OK	a person you know well and regard with affection and trust	My friend likes the red flowers.	a person you know well and regard with affection and trust	OK
-91	debug-cefr-a1	86	red	OK	red color or pigment	My friend likes the red flowers.	red color or pigment	OK
+91	debug-cefr-a1	86	red	OK	red color or pigment	My friend likes the red flowers.	of a color at the end of the color spectrum (next to orange)	OK
 92	debug-cefr-a1	88	flowers	OK	a plant cultivated for its blooms or blossoms	My friend likes the red flowers.	a plant cultivated for its blooms or blossoms	OK
 93	debug-cefr-a1	92	like	OK	prefer or wish to do something	I like the yellow flowers.	Enjoy or be fond of; also "similar to" ("It looks like rain").	OK
 94	debug-cefr-a1	106	eat	OK	take in solid food	We sit and eat.	take in solid food	OK
@@ -112,7 +112,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 111	debug-cefr-a2	126	while	P	a period of indeterminate length (usually short) marked by some action or condition	My sister carried a small bucket, while I picked up leaves from the path.	During the time that; also "but", to compare two things.	OK
 112	debug-cefr-a2	144	worked	OK	exert oneself by doing mental or physical work for a purpose or out of necessity	We worked for an hour and then had a break.	exert oneself by doing mental or physical work for a purpose or out of necessity	OK
 113	debug-cefr-a2	152	and	OK	Joins words or ideas together.	We worked for an hour and then had a break.	Joins words or ideas together.	OK
-114	debug-cefr-a2	160	break	P	terminate	We worked for an hour and then had a break.	become separated into pieces or fragments	P
+114	debug-cefr-a2	160	break	P	terminate	We worked for an hour and then had a break.	a short rest from work or school	OK
 115	debug-cefr-a2	180	nearby	OK	close at hand	During lunch, we talked to two people who lived nearby.	close at hand	OK
 116	debug-cefr-a2	194	next	OK	immediately following in time or order	They invited us to come back next weekend.	immediately following in time or order	OK
 117	debug-cefr-a2	196	weekend	OK	a time period usually extending from Friday night through Sunday	They invited us to come back next weekend.	a time period usually extending from Friday night through Sunday	OK
@@ -124,7 +124,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 123	debug-cefr-b1	20	thought	OK	judge or regard	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	judge or regard	OK
 124	debug-cefr-b1	24	should	M	No dictionary entry for this word.	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	Is the right or best thing to do; also "is likely to".	OK
 125	debug-cefr-b1	26	abandon	OK	forsake, leave behind	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	forsake, leave behind	OK
-126	debug-cefr-b1	30	project	P	communicate vividly	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	communicate vividly	P
+126	debug-cefr-b1	30	project	P	communicate vividly	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	any piece of work that is undertaken or attempted	OK
 127	debug-cefr-b1	42	to	OK	Shows direction, purpose, or the person who receives something.	The paths were becoming difficult to use, and nobody knew who would pay for new tools.	Shows direction, purpose, or the person who receives something.	OK
 128	debug-cefr-b1	62	tools	OK	an implement used in the practice of a vocation	The paths were becoming difficult to use, and nobody knew who would pay for new tools.	an implement used in the practice of a vocation	OK
 129	debug-cefr-b1	64	I	OK	The person who is speaking.	I understood their concerns, but I believed the garden was worth keeping.	The person who is speaking.	OK
@@ -170,7 +170,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 169	debug-cefr-c1	108	most	OK	used to form the superlative	Their most significant contribution may be the gradual formation of trust among people whose lives would otherwise remain separate.	The largest number or amount; also "to the greatest degree".	OK
 170	debug-cefr-c1	154	nor	M	No dictionary entry for this word.	Such trust is neither automatic nor evenly distributed.	And not; used after "neither" or "not".	OK
 171	debug-cefr-c1	190	committee	OK	a special group delegated to consider some matter	The garden committee therefore needs to examine not only attendance but also the conditions under which participation becomes possible.	a special group delegated to consider some matter	OK
-172	debug-cefr-c1	194	needs	W	in such a manner as could not be otherwise	The garden committee therefore needs to examine not only attendance but also the conditions under which participation becomes possible.	in such a manner as could not be otherwise	W
+172	debug-cefr-c1	194	needs	W	in such a manner as could not be otherwise	The garden committee therefore needs to examine not only attendance but also the conditions under which participation becomes possible.	have need of	OK
 173	debug-cefr-c1	200	not	OK	negation of a word or group of words	The garden committee therefore needs to examine not only attendance but also the conditions under which participation becomes possible.	Makes a word or sentence mean the opposite.	OK
 174	debug-cefr-c1	220	becomes	OK	enter or assume a certain state or condition	The garden committee therefore needs to examine not only attendance but also the conditions under which participation becomes possible.	enter or assume a certain state or condition	OK
 175	debug-cefr-c1	240	decisions	OK	the act of making up your mind about something	Flexible hours, clear responsibilities, and opportunities to influence decisions may matter more than another promotional campaign.	the act of making up your mind about something	OK

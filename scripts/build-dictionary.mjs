@@ -178,10 +178,10 @@ for (const [word, [entry]] of learnerSenses) {
   ordinary.set(word, { gloss: learnerGloss(word, entry), pos: entry.pos })
 }
 
-// A word's verb meaning: its learner entry for the verb, or WordNet's first verb sense.
-function verbGloss(word) {
-  const entry = learnerSenses.get(word)?.find((candidate) => candidate.pos === 'v')
-  return entry ? learnerGloss(word, entry) : sensesByWord.get(`${word}:v`)?.[0]
+// A word's meaning as one part of speech: its learner entry for it, or WordNet's first sense.
+function glossAs(word, pos) {
+  const entry = learnerSenses.get(word)?.find((candidate) => candidate.pos === pos)
+  return entry ? learnerGloss(word, entry) : sensesByWord.get(`${word}:${pos}`)?.[0]
 }
 
 // "-ed" forms with their own adjective or noun entry, and "-ing" forms with their own adjective
@@ -225,17 +225,28 @@ for (const [word, entry] of ordinary) {
   const base = baseVerb(word)
   if (base) {
     addEntry(word, `${word}@${entry.pos}`, entry.gloss)
-    ordinary.set(word, { gloss: verbGloss(base), pos: 'v' })
+    ordinary.set(word, { gloss: glossAs(base, 'v'), pos: 'v' })
   }
 }
 
-// A word whose ordinary entry is not a verb keeps its verb meaning under "word@v", so a past or
-// "-ing" form finds the verb ("named" reaches "name" the verb, not the noun).
-for (const [word, { gloss, pos }] of ordinary) {
+// A word with more than one part of speech keeps its meaning as each under "word@n", "word@v",
+// "word@a", and "word@r", so a lookup that knows the part of speech from the sentence can pick
+// it ("a history project" is the noun), and a past or "-ing" form finds the verb ("named"
+// reaches "name" the verb, not the noun).
+for (const [word, { gloss }] of ordinary) {
   addEntry(word, word, gloss)
-  const verb = pos === 'v' ? undefined : verbGloss(word)
-  if (verb) {
-    addEntry(word, `${word}@v`, verb)
+  const learnerParts = learnerSenses.get(word)?.map((entry) => entry.pos) ?? []
+  const parts = POS_FILES.map((file) => file.pos).filter(
+    (pos) => sensesByWord.has(`${word}:${pos}`) || learnerParts.includes(pos),
+  )
+  if (parts.length > 1) {
+    parts.forEach((pos) => addEntry(word, `${word}@${pos}`, glossAs(word, pos)))
+  }
+  // A word in learner-senses.json lists the parts of speech its entries give ("break@": "vn"). A
+  // part of speech from the sentence picks only among these, since the tagger is sometimes wrong
+  // ("your email address" as a verb) and the learner meaning is the safer guess.
+  if (learnerParts.length > 0) {
+    addEntry(word, `${word}@`, learnerParts.join(''))
   }
 }
 
