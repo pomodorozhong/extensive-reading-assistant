@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, test } from 'node:test'
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
+import { buildBackup, parseBackup, planImport } from '../src/lib/backup.ts'
+import { openIndexedDbStore } from '../src/lib/indexeddb-store.ts'
+import { localStorageStore } from '../src/lib/library-store.ts'
+import {
+  DEFAULT_SETTINGS, loadLibrary, loadStories, loadVocabulary, saveLibrary, setLibraryStore, subscribeSaveErrors,
+  updateWordExplanation, updateWordMark, upsertStory,
+} from '../src/lib/storage.ts'
+
+let values
+
+beforeEach(() => {
+  values = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
+      removeItem: (key) => values.delete(key),
+    },
+  })
+  // Each test gets an empty database.
+  globalThis.indexedDB = new IDBFactory()
+  setLibraryStore(localStorageStore)
+})
+
+afterEach(() => setLibraryStore(localStorageStore))
+
+function story(id, body, extra = {}) {
+  return {
+    id, title: `Title ${id}`, body, level: 'A2', createdAt: '2026-11-01T00:00:00.000Z', wordMarks: {}, explanations: {},
+    ...extra,
+  }
+}
+
+/** Open the IndexedDB library, as the app does at startup, and use it from now on. */
+async function open() {
+  const store = await openIndexedDbStore()
+  assert.ok(store, 'IndexedDB opened')
+  setLibraryStore(store)
+  return store
+}
+
+/** A library saved by an earlier version: stories and Vocabulary in localStorage. */
+async function seedLegacy() {
+  await upsertStory(story('gone', 'The lantern glowed.', { wordMarks: { lantern: 'unknown' } }))
+  await upsertStory(story('older', 'The harbor was quiet.', { wordMarks: { harbor: 'unknown' }, explanations: { harbor: 'a port' } }))
+  await upsertStory(story('newer', 'A cat sat.', { wordMarks: { cat: 'unknown' } }))
+  await saveLibrary({ ...loadLibrary(), stories: loadStories().filter((item) => item.id !== 'gone') })
+  await updateWordMark('starter-a1', 'puppy', 'unknown')
+  return { stories: loadStories(), vocabulary: loadVocabulary() }
+}
+
+test('moves an existing localStorage library into IndexedDB once, then removes the old entries', async () => {
+  const before = await seedLegacy()
+  assert.ok(before.vocabulary.some((word) => word.key === 'lantern'), 'a removed story’s word is in Vocabulary')
+  values.set('era.v1.settings', '{"cefrLevel":"B1"}')
+
+  await open()
+  assert.deepEqual(loadStories(), before.stories)
+  assert.deepEqual(loadVocabulary(), before.vocabulary)
+  assert.equal(values.get('era.v1.stories'), undefined)
+  assert.equal(values.get('era.v1.vocabulary'), undefined)
+  assert.equal(values.get('era.v1.settings'), '{"cefrLevel":"B1"}', 'settings stay in localStorage')
+
+  // A later start reads IndexedDB and ignores anything that reappears in localStorage.
+  values.set('era.v1.stories', JSON.stringify([story('stray', 'Stray.')]))
+  await open()
+  assert.deepEqual(loadStories(), before.stories)
+})
+
+test('a new reader starts with an empty library in IndexedDB', async () => {
+  await open()
+  assert.deepEqual(loadStories(), [])
+  await upsertStory(story('first', 'Hello there.'))
+  await open()
+  assert.deepEqual(loadStories().map((item) => item.id), ['first'])
+})
+
+test('keeps the localStorage library when IndexedDB cannot open', async () => {
+  await seedLegacy()
+  const stored = values.get('era.v1.stories')
+  globalThis.indexedDB = { open: () => { throw new Error('blocked') } }
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    assert.equal(await openIndexedDbStore(), null)
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(values.get('era.v1.stories'), stored)
+})
+
+test('a word tap writes only the story and words it changed, and survives a restart', async () => {
+  for (let i = 0; i < 300; i++) {
+    await upsertStory(story(`s${i}`, `Story ${i} has a lighthouse, a harbor, and word${i}.`, { wordMarks: { harbor: 'unknown' } }))
+  }
+  await open()
+
+  const puts = []
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (value, key) {
+    puts.push(`${this.name}:${value.id ?? value.key ?? key}`)
+    return put.call(this, value, key)
+  }
+  try {
+    const started = performance.now()
+    await updateWordMark('s42', 'lighthouse', 'unknown')
+    await updateWordExplanation('s42', 'lighthouse', 'a tower with a light')
+    console.log(`two saves on a 300-story library took ${Math.round(performance.now() - started)} ms`)
+  } finally {
+    IDBObjectStore.prototype.put = put
+  }
+  // Each save puts the story and the one word whose sources changed; harbor's 300 sources stay as stored.
+  assert.deepEqual(puts, ['stories:s42', 'vocabulary:lighthouse', 'stories:s42', 'vocabulary:lighthouse'])
+
+  const expected = loadStories()
+  await open()
+  assert.deepEqual(loadStories(), expected)
+  assert.equal(loadVocabulary().find((word) => word.key === 'lighthouse').sources[0].definition, 'a tower with a light')
+  assert.equal(loadStories()[0].id, 's299', 'story order is kept')
+})
+
+test('a refused save is reported, and nothing from it is kept', async () => {
+  await upsertStory(story('only', 'A quiet harbor.'))
+  await open()
+  const errors = []
+  const unsubscribe = subscribeSaveErrors((error) => errors.push(error))
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (value, key) {
+    if (this.name === 'vocabulary') throw new DOMException('Quota exceeded', 'QuotaExceededError')
+    return put.call(this, value, key)
+  }
+  try {
+    updateWordMark('only', 'harbor', 'unknown')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  } finally {
+    IDBObjectStore.prototype.put = put
+    unsubscribe()
+  }
+  assert.equal(errors.length, 1)
+  assert.match(String(errors[0]), /Quota/)
+  assert.deepEqual(loadStories()[0].wordMarks, {})
+  await open()
+  assert.deepEqual(loadStories()[0].wordMarks, {}, 'the story put in the same save was not committed')
+})
+
+test('a backup made before the move imports into the IndexedDB library', async () => {
+  const before = await seedLegacy()
+  const backup = JSON.stringify(buildBackup(loadLibrary(), DEFAULT_SETTINGS, '2026-12-11T00:00:00.000Z'))
+
+  values.clear()
+  await open()
+  const parsed = parseBackup(backup, DEFAULT_SETTINGS)
+  assert.ok(parsed.ok)
+  await saveLibrary(planImport(loadLibrary(), parsed.backup).library)
+  await open()
+  assert.deepEqual(loadStories(), before.stories)
+  assert.deepEqual(loadVocabulary(), before.vocabulary)
+})
+
+test('another tab’s save reaches this one', async () => {
+  await open()
+  const other = await openIndexedDbStore()
+  await upsertStory(story('shared', 'From the first tab.'))
+  for (let tries = 0; tries < 50 && !other.readStories().length; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.deepEqual(other.readStories().map((item) => item.id), ['shared'])
+})

@@ -25,6 +25,7 @@
     "test:dictionary": "node --test tests/dictionary.test.mjs",
     "test:reading-type": "node --test tests/reading-type.test.mjs",
     "test:backup": "node --test tests/backup.test.mjs",
+    "test:storage": "node --test tests/indexeddb-store.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "@types/react-dom": "^19.2.4",
     "@vite-pwa/assets-generator": "^1.0.4",
     "@vitejs/plugin-react": "^6.1.0",
+    "fake-indexeddb": "^6.2.9",
     "oxlint": "^1.79.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.2",

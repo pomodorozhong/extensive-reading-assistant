@@ -1,0 +1,71 @@
+import { expect, test } from './fixtures.ts'
+
+const WORDS = 'the harbor town woke slowly while fishermen mended their nets and children ran along the quiet stone pier'.split(' ')
+
+/** A library as an earlier version saved it, with stories of about 500 words each. */
+function legacyLibrary(count: number) {
+  const stories = Array.from({ length: count }, (_, i) => ({
+    id: `legacy-${i}`,
+    title: `Legacy story ${i}`,
+    body: Array.from({ length: 25 }, (_, s) => `${WORDS.join(' ')} lantern${s}.`).join(' '),
+    level: 'B1',
+    createdAt: new Date(Date.UTC(2026, 0, 1) + (count - i) * 60_000).toISOString(),
+    wordMarks: { harbor: 'unknown' },
+    explanations: { harbor: 'a place where boats shelter' },
+  }))
+  return { stories, vocabulary: [] }
+}
+
+test('moves a large localStorage library to IndexedDB, and word taps stay fast', async ({ page }) => {
+  const { stories } = legacyLibrary(400)
+  // Seed only once, so a reload shows what the app saved rather than the seed again.
+  await page.addInitScript((json) => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', 'yes')
+    localStorage.setItem('era.v1.stories', json)
+  }, JSON.stringify(stories))
+
+  await page.goto('#/stories')
+  await expect(page.getByRole('link', { name: /Legacy story 0\b/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Legacy story/ })).toHaveCount(400)
+  expect(await page.evaluate(() => localStorage.getItem('era.v1.stories'))).toBeNull()
+
+  await page.getByRole('link', { name: /Legacy story 7\b/ }).click()
+  const word = page.locator('.story-word').getByText('fishermen', { exact: true }).first()
+  const started = Date.now()
+  await word.click()
+  await expect(word).toHaveAttribute('aria-pressed', 'true')
+  const elapsed = Date.now() - started
+  console.log(`word tap on a 400-story library: ${elapsed} ms`)
+  expect(elapsed).toBeLessThan(1000)
+
+  await page.reload()
+  await expect(page.locator('.story-word').getByText('fishermen', { exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
+  await page.goto('#/vocabulary')
+  await expect(page.getByRole('heading', { level: 3, name: 'fishermen' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 3, name: 'harbor' })).toBeVisible()
+})
+
+test('a new story and a saved word are kept in IndexedDB, not localStorage', async ({ page }) => {
+  await page.goto('#/stories')
+  await page.getByRole('link', { name: /My New Friend/ }).click()
+  const puppy = page.locator('.story-word').getByText('puppy', { exact: true }).first()
+  await puppy.click()
+  await expect(puppy).toHaveAttribute('aria-pressed', 'true')
+  // A string, because the end-to-end tests are type-checked without the browser's types.
+  const stored = await page.evaluate(`(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('era')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const ids = await new Promise((resolve, reject) => {
+      const req = db.transaction('stories').objectStore('stories').getAllKeys()
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    db.close()
+    return { ids, legacy: localStorage.getItem('era.v1.stories') }
+  })()`)
+  expect(stored).toEqual({ ids: ['starter-a1'], legacy: null })
+})

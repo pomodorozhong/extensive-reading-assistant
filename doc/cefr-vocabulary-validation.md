@@ -8,7 +8,7 @@ The main entry point is [`analyzeVocabulary(body, target)`](../src/lib/cefr.ts).
 
 [`NewStory.tsx`](../src/pages/NewStory.tsx) passes the level selected in its form to the story-generation request. The form starts from the saved Settings preference, or A2 when none is saved, and changing it does not overwrite Settings (see [`generation-options.ts`](../src/lib/generation-options.ts)). After generation succeeds, it records that same level in `Story.level`, saves the story, and navigates to Story View. Generation still requires the configured provider and API key; vocabulary analysis does not.
 
-[`storage.ts`](../src/lib/storage.ts) stores stories and settings in browser `localStorage`. [`StoryView.tsx`](../src/pages/StoryView.tsx) loads the saved story and, when `showVocabularyReport` is enabled, renders [`VocabularyReport`](../src/components/VocabularyReport.tsx) with `story.body` and `story.level`. This path handles both a newly generated story and a story reopened later.
+[`storage.ts`](../src/lib/storage.ts) stores stories in browser IndexedDB and settings in `localStorage`. [`StoryView.tsx`](../src/pages/StoryView.tsx) loads the saved story and, when `showVocabularyReport` is enabled, renders [`VocabularyReport`](../src/components/VocabularyReport.tsx) with `story.body` and `story.level`. This path handles both a newly generated story and a story reopened later.
 
 Changing Settings does not change the target of an existing story. For example, a story generated at A1 continues to be checked against A1 after Settings changes to C2. The analyzer examines the body, excluding the title, topic, and saved word marks.
 

@@ -18,13 +18,15 @@ Run `npm run test:dictionary` to check that inflected words such as *met*, *chil
 
 ## End-to-end tests
 
-Run `npm run test:e2e` to drive the production build in Chromium with [Playwright](https://playwright.dev/). It builds the app, serves it with `npm run preview` on port 4173 (or reuses a server already running there), and walks through the core flows: opening a starter story, saving a word and seeing its meaning, finding it in Vocabulary, taking the exam after a story, keeping Settings and the reading text size across a reload, and exporting a backup in one browser context and importing it in another. The first run needs the browser: `npx playwright install chromium`.
+Run `npm run test:e2e` to drive the production build in Chromium with [Playwright](https://playwright.dev/). It builds the app, serves it with `npm run preview` on port 4173 (or reuses a server already running there), and walks through the core flows: opening a starter story, saving a word and seeing its meaning, finding it in Vocabulary, taking the exam after a story, keeping Settings and the reading text size across a reload, and exporting a backup in one browser context and importing it in another, and moving a 400-story `localStorage` library to IndexedDB with a timed word tap. The first run needs the browser: `npx playwright install chromium`.
 
 No test needs a Gemini key. Each test starts with empty browser storage, and the network is stubbed: requests to the preview server go through, and any other request is aborted and fails the test, so a test can never reach a real provider. Console errors fail the test too, which catches Content Security Policy violations in the production build. The service worker is blocked so the stub sees every request; offline reading and generation through the loopback fixture are not covered yet (#60). The tests live in `e2e/`, with the shared stub in `e2e/fixtures.ts`.
 
 ## Verify generation without a live API
 
 Run `npm run test:backup` for backup files: a round trip, importing into a library with some of the same stories, merging exam progress, refusing malformed and future-version files, and leaving storage unchanged when a write fails.
+
+Run `npm run test:storage` for the IndexedDB library ([`indexeddb-store.ts`](../src/lib/indexeddb-store.ts)), with [`fake-indexeddb`](https://github.com/dumbmatter/fakeIndexedDB) in Node: moving a `localStorage` library over once, keeping `localStorage` when IndexedDB cannot open, writing only the records a word tap changed, discarding a refused save whole, importing a backup made before the move, and another tab's save.
 
 Run `npm run test:exam` for exam question parsing, vocabulary question building, explanations, and scoring.
 
@@ -40,6 +42,10 @@ npm run dev:gemini-fixture
 ```
 
 Use a disposable browser context at `http://127.0.0.1:5174`. In Settings, set the API base URL to `http://127.0.0.1:5175/v1beta` and the API key to the synthetic value `era-local-fixture`. Return to New Story, choose a topic, a text type, B1, and 5 min, then select Generate Story. Story View should open **Generation options fixture** at B1, with text confirming the received topic, text type, tone, point of view, level, 5-minute request, and 400–600-word target. Reload to verify the saved story, then try other lengths. The loopback fixture accepts only the synthetic key and never forwards requests. It returns a short diagnostic story, not a sample of Gemini quality or requested length.
+
+## Library storage
+
+Pages read stories and Vocabulary synchronously through [`storage.ts`](../src/lib/storage.ts), which keeps them in a `LibraryStore` ([`library-store.ts`](../src/lib/library-store.ts)). `src/main.tsx` opens the IndexedDB store before the first render; it loads the library into memory, so reads stay synchronous, and each write diffs against that copy and puts only the changed records. The Node tests, and browsers where IndexedDB fails to open, use the `localStorage` store, which keeps the format of earlier versions, so the other unit suites seed `era.v1.stories` directly. Settings and everything else stay in `localStorage`.
 
 ## Content Security Policy
 
