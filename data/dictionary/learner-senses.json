@@ -68,7 +68,7 @@
   "cream": [{"pos": "n", "sense": 2}],
   "crowd": [{"pos": "n", "sense": 1}],
   "cruise": [{"pos": "n", "sense": 1}],
-  "cry": [{"pos": "v", "sense": 2}],
+  "cry": [{"pos": "v", "sense": 2}, {"pos": "n", "sense": 1}],
   "dark": [{"pos": "a", "sense": 1}],
   "delicious": [{"pos": "a", "sense": 2}],
   "desert": [{"pos": "n", "sense": 1}],
