@@ -22,9 +22,17 @@ import {
   subscribePwaInstall,
 } from '../lib/pwa-install'
 import { allowsLoopbackEndpoint, checkGeminiEndpoint, GEMINI_API_BASE_URL } from '../lib/gemini-endpoint'
+import { useOfflineStatus, type OfflineStatus } from '../lib/offline-status'
 import { setOnboardingOpen } from '../lib/onboarding'
 import { loadSettings, saveSettings } from '../lib/storage'
 import { CEFR_LEVELS, type CefrLevel, type Settings } from '../types'
+
+const OFFLINE_STATUS_TEXT: Record<OfflineStatus, string | null> = {
+  checking: null,
+  ready: 'Offline reading is ready: this device can open the app and your saved stories without a connection. New stories still need one.',
+  'not-ready': 'Offline reading is not ready yet. It is set up after the app loads once with a connection.',
+  unsupported: 'This browser cannot keep the app for offline reading.',
+}
 
 export function SettingsPage() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
@@ -35,6 +43,7 @@ export function SettingsPage() {
     getPwaInstallSnapshot,
     getPwaInstallSnapshot,
   )
+  const offlineStatus = useOfflineStatus()
   const endpoint = checkGeminiEndpoint(settings.apiBaseUrl, allowsLoopbackEndpoint())
   const [showInstallInstructions, setShowInstallInstructions] = useState(false)
   const [installFeedback, setInstallFeedback] = useState<string | null>(null)
@@ -114,6 +123,11 @@ export function SettingsPage() {
           <Button onClick={handleInstallClick} disabled={installState.isInstalled}>
             {installState.isInstalled ? 'Installed' : 'Install app'}
           </Button>
+          {OFFLINE_STATUS_TEXT[offlineStatus] && (
+            <Text as="p" size="2" color="gray" mt="2">
+              {OFFLINE_STATUS_TEXT[offlineStatus]}
+            </Text>
+          )}
           {installState.isInstalled && (
             <Text as="p" size="2" color="gray" mt="2" role="status">
               This app is installed on this device.

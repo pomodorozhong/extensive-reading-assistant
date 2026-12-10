@@ -59,3 +59,9 @@ test('a file that is not a backup is refused without changing anything', async (
   await expect(page.getByText(/Nothing was imported\. This backup was made by a newer version/)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Backup to import' })).toHaveCount(0)
 })
+
+test('Settings says whether offline reading is ready', async ({ page }) => {
+  await page.goto('#/settings')
+  // The suite blocks the service worker, so the app is never cached for offline use here.
+  await expect(page.getByText('Offline reading is not ready yet.', { exact: false })).toBeVisible()
+})

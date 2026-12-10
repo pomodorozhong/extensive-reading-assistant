@@ -102,7 +102,7 @@ By default the key is remembered in this browser's `localStorage`, in its own en
 
 The published site can be installed as a web app from a supported mobile browser. On iPhone or iPad, open the site in Safari, tap **Share → Add to Home Screen**, keep **Open as Web App** enabled if prompted, then launch it from the new home-screen icon. On Android, use the browser menu’s **Install app** or **Add to Home screen** action.
 
-Open the app online once and wait for the **Offline reading is ready on this device** message. The app shell, bundled dictionary, and stories saved in that same browser context can then be read offline on this device. Story generation still needs an internet connection because it calls Gemini.
+Open the app online once and wait for the **Offline reading is ready on this device** message; **Settings → Install app** also says whether offline reading is ready, so you can check it later. The app shell, bundled dictionary, and stories saved in that same browser context can then be read offline on this device. Story generation still needs an internet connection because it calls Gemini.
 
 Stories and settings stay in local storage for the browser context where they were created and do not sync between devices. On iOS, an installed Home Screen web app has separate storage from Safari, so stories saved in Safari are not copied into the installed app automatically. To move them, export a backup in Safari and import it in the installed app (see below); the install guidance in Settings says so too.
 
