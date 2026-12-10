@@ -2,8 +2,7 @@ import type { Story } from '../types.ts'
 
 /**
  * Reviewed starter stories, one per level from A1 to B2, that anyone can read without a Gemini key
- * (#27). The owner chose them from 32 Gemini drafts; each keeps the request that produced it, so Story
- * View's **How this story was made** card shows its provenance. Edits since generation: the closing
+ * (#27). The owner chose them from 32 Gemini drafts; each keeps the request that produced it. Edits since generation: the closing
  * "THE END." line was removed, and *The Whispering Books* writes plain "Thump." instead of Markdown
  * asterisks, which the reader would show literally. The `***` line between *My New Pen Pal*'s two
  * letters stays: Story View draws it as a section break.
