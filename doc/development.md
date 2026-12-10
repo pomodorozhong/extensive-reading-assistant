@@ -43,6 +43,12 @@ To check it, run `npm run build && npm run preview` and watch the browser consol
 
 Saved words point back to their story by token position: each Vocabulary source stores a `tokenIndex` into the story's tokens from [`src/lib/tokenize.ts`](../src/lib/tokenize.ts), and Story View's word marks use the same positions. Changing how `tokenize` splits text shifts every stored position and breaks the links in existing data, so keep it as it is. To draw something new in a story, such as the `***` section breaks of the starter stories, handle it at render time in Story View instead of adding new token types.
 
+## Text styles and panel spacing
+
+Panel text uses a small set of text styles modeled on SwiftUI's, defined at the top of `src/index.css`: `text-title3`, `text-headline`, `text-body`, `text-callout`, `text-subheadline`, `text-footnote`, and `text-caption`, each with one size, weight, and line height, plus `text-secondary` for grey secondary text. Use these classes for new panel text instead of picking Radix `size` and `weight` props one by one, so the hierarchy reads the same on every screen. Story View's Vocabulary card is the first user; the other screens will move to them as they take on 美幸's look.
+
+Story panels share one padding, `--panel-padding` (16 px, then 24 px from 640 px wide and 32 px from 1024 px), so panels side by side start their contents at the same height. It is set in pixels because Radix defines its `--space-*` values on its own root element, not on `:root`.
+
 ## GitHub Pages
 
 This repo deploys the production build with GitHub Actions. Hash-based routes (`#/stories`, `#/settings`) work on Pages without extra rewrite rules. The Vite `base` path is set automatically from the repository name.
