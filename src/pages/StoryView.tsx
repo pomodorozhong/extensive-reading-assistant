@@ -22,7 +22,7 @@ import { ExamButton } from '../components/ExamButton'
 import { StoryChips } from '../components/StoryChips'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
-import { lookupDefinition, preloadShards } from '../lib/dictionary'
+import { lookupDefinition, preloadShards, whenIdle } from '../lib/dictionary'
 import { tagPartsOfSpeech, type PartOfSpeech } from '../lib/part-of-speech'
 import { loadProgress } from '../lib/progress'
 import {
@@ -116,15 +116,26 @@ function StoryReader({ id }: { id: string | undefined }) {
     return entries
   }, [story, tokens])
 
+  // The story's parts of speech, tagged once per text.
+  function storyTags(body: string): Map<number, PartOfSpeech> {
+    if (partsOfSpeech.current?.body !== body) {
+      partsOfSpeech.current = { body, tags: tagPartsOfSpeech(body, tokenize(body)) }
+    }
+    return partsOfSpeech.current.tags
+  }
+
   // Explanations saved for another Settings level, or before levels, are looked up again for this
-  // one, so changing the level reaches words already saved. Marks are left as they are.
+  // one, so changing the level reaches words already saved. Marks are left as they are. It waits
+  // for an idle moment, since a word saved before parts of speech were kept needs the story tagged.
   useEffect(() => {
     const current = storyRef.current
     if (!current || !explanationsNeedRefresh(current, level)) return
     let cancelled = false
-    void refreshExplanations(current, level).then((explanations) => {
-      if (cancelled || !explanations || storyRef.current?.id !== current.id) return
-      const saved = updateExplanations(current.id, explanations, level)
+    void whenIdle().then(async () => {
+      if (cancelled) return
+      const refreshed = await refreshExplanations(current, level, undefined, () => storyTags(current.body))
+      if (cancelled || !refreshed || storyRef.current?.id !== current.id) return
+      const saved = updateExplanations(current.id, refreshed, level)
       if (saved) {
         storyRef.current = saved
         setStory(saved)
@@ -218,11 +229,7 @@ function StoryReader({ id }: { id: string | undefined }) {
   // A word's part of speech where the reader tapped it, which picks the noun or the verb of a
   // word such as "project". Explanations are kept per word, so the first tapped use decides.
   function partOfSpeechAt(index: number): PartOfSpeech | undefined {
-    const body = storyRef.current?.body ?? ''
-    if (partsOfSpeech.current?.body !== body) {
-      partsOfSpeech.current = { body, tags: tagPartsOfSpeech(body, tokenize(body)) }
-    }
-    return partsOfSpeech.current.tags.get(index)
+    return storyTags(storyRef.current?.body ?? '').get(index)
   }
 
   async function lookupWord(key: string, index: number, currentStory: Story, showSpinnerNow = false) {
@@ -241,9 +248,10 @@ function StoryReader({ id }: { id: string | undefined }) {
       return next
     })
 
+    const partOfSpeech = partOfSpeechAt(index)
     const result = await lookupDefinition(key, undefined, {
       mayBeName: !lowercaseKeys.has(key),
-      partOfSpeech: partOfSpeechAt(index),
+      partOfSpeech,
       level,
     })
 
@@ -265,7 +273,7 @@ function StoryReader({ id }: { id: string | undefined }) {
       return
     }
 
-    const saved = updateWordExplanation(latest.id, key, explanationText(result), level)
+    const saved = updateWordExplanation(latest.id, key, explanationText(result), level, partOfSpeech)
     if (saved) {
       storyRef.current = saved
       setStory(saved)

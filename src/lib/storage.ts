@@ -1,11 +1,14 @@
 import { CEFR_LEVELS, type CefrLevel, type Settings, type Story, type WordMark } from '../types.ts'
 import type { Library } from './backup.ts'
 import { DEBUG_FIXTURES, EXAMPLE_VOCABULARY, isDebugFixture } from './debug-fixtures.ts'
+import { sameDefinitionLevel } from './definition-level.ts'
+import type { RefreshedExplanations } from './explanations.ts'
 import { DEFAULT_GENERATION_LEVEL, DEFAULT_MODEL } from './generation-options.ts'
 import { localStorageStore, type LibraryStore, type LibraryWrite } from './library-store.ts'
 import { PROGRESS_KEY, loadProgress } from './progress.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
 import { DEFAULT_READING_SIZE, isReadingFont, normalizeReadingSize } from './reading-type.ts'
+import type { PartOfSpeech } from './part-of-speech.ts'
 import { normalizeWord } from './tokenize.ts'
 import { reconcileVocabulary, type VocabularyWord } from './vocabulary.ts'
 
@@ -208,7 +211,7 @@ export function markVocabularyKnown(key: string): void {
   for (const fixture of fixtures) saveStoryChanges(markStoryWordKnown(fixture, normalized))
 }
 
-type FixtureState = Pick<Story, 'wordMarks' | 'explanations' | 'explanationLevel'>
+type FixtureState = Pick<Story, 'wordMarks' | 'explanations' | 'explanationLevel' | 'explanationParts'>
 
 function loadFixtureState(): Record<string, FixtureState> {
   try {
@@ -237,6 +240,7 @@ export function loadVisibleStories(): Story[] {
     wordMarks: { ...(settings.addExampleVocabulary ? exampleMarks(story.id) : {}), ...state[story.id]?.wordMarks },
     explanations: state[story.id]?.explanations ?? {},
     explanationLevel: state[story.id]?.explanationLevel,
+    explanationParts: state[story.id]?.explanationParts,
   }))]
 }
 
@@ -265,7 +269,12 @@ function saveStoryChanges(story: Story): void {
     const wordMarks = Object.fromEntries(
       Object.entries(story.wordMarks).filter(([key, mark]) => examples[key] !== mark),
     )
-    state[story.id] = { wordMarks, explanations: story.explanations, explanationLevel: story.explanationLevel }
+    state[story.id] = {
+      wordMarks,
+      explanations: story.explanations,
+      explanationLevel: story.explanationLevel,
+      explanationParts: story.explanationParts,
+    }
     try {
       localStorage.setItem(FIXTURE_STATE_KEY, JSON.stringify(state))
     } catch (error) {
@@ -308,7 +317,37 @@ export function updateWordMark(id: string, key: string, mark: WordMark | undefin
   return next
 }
 
-export function updateWordExplanation(id: string, key: string, explanation: string, level: CefrLevel): Story | undefined {
+export function updateWordExplanation(
+  id: string,
+  key: string,
+  explanation: string,
+  level: CefrLevel,
+  partOfSpeech?: PartOfSpeech,
+): Story | undefined {
+  const current = getStory(id)
+  if (!current) {
+    return undefined
+  }
+
+  // The story's level says what all its explanations were looked up for, so one new word sets it
+  // only when the others were looked up for the same level too, or there are none.
+  const others = Object.keys(current.explanations).some((other) => other !== key)
+  const next = {
+    ...current,
+    explanations: { ...current.explanations, [key]: explanation },
+    explanationLevel: !others || sameDefinitionLevel(current.explanationLevel, level) ? level : current.explanationLevel,
+    explanationParts: { ...current.explanationParts, [key]: partOfSpeech ?? null },
+  }
+  saveStoryChanges(next)
+  return next
+}
+
+/** Replace a story's saved explanations with ones looked up again for `level`, keeping its marks. */
+export function updateExplanations(
+  id: string,
+  { explanations, parts }: RefreshedExplanations,
+  level: CefrLevel,
+): Story | undefined {
   const current = getStory(id)
   if (!current) {
     return undefined
@@ -316,8 +355,9 @@ export function updateWordExplanation(id: string, key: string, explanation: stri
 
   const next = {
     ...current,
-    explanations: { ...current.explanations, [key]: explanation },
+    explanations: { ...current.explanations, ...explanations },
     explanationLevel: level,
+    explanationParts: { ...current.explanationParts, ...parts },
   }
   saveStoryChanges(next)
   return next
@@ -347,16 +387,4 @@ export async function saveLibrary(library: Library): Promise<void> {
     }
     throw error
   }
-}
-
-/** Replace a story's saved explanations with ones looked up again for `level`, keeping its marks. */
-export function updateExplanations(id: string, explanations: Record<string, string>, level: CefrLevel): Story | undefined {
-  const current = getStory(id)
-  if (!current) {
-    return undefined
-  }
-
-  const next = { ...current, explanations: { ...current.explanations, ...explanations }, explanationLevel: level }
-  saveStoryChanges(next)
-  return next
 }

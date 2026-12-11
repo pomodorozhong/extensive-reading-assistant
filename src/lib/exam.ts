@@ -1,5 +1,6 @@
 import { CEFR_LEVELS, type CefrLevel, type Settings, type Story } from '../types.ts'
 import { classifyWord } from './cefr.ts'
+import { explanationText } from './explanations.ts'
 import { callGemini } from './generate.ts'
 import type { ExamQuestion } from './progress.ts'
 import { lookupDefinition } from './dictionary.ts'
@@ -216,7 +217,7 @@ async function resolve(
     if (result.ok) {
       found.push({
         word: candidate.word,
-        definition: result.text,
+        definition: explanationText(result),
         sentence: candidate.sentence,
         story: candidate.story,
       })

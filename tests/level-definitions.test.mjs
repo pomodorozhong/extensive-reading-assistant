@@ -36,6 +36,11 @@ test('A1 readers get A2 definitions', () => {
   assert.equal(definitionLevel('C1'), level('C1'))
 })
 
+test('switching between levels with the same definitions needs no refresh', () => {
+  assert.equal(explanationsNeedRefresh(story({ poodle: 'old' }, 'A1'), 'A2'), false)
+  assert.equal(explanationsNeedRefresh(story({ poodle: 'old' }, 'A2'), 'B1'), true)
+})
+
 test('stored levels are read back with their simpler definition', () => {
   assert.deepEqual(parseDefinitionLevels('2'), { level: 2, simpler: undefined })
   assert.deepEqual(parseDefinitionLevels('6|0|n|dog'), { level: 6, simpler: { level: 0, text: 'A kind of dog.' } })
@@ -129,10 +134,31 @@ test('saved explanations are looked up again for a new level, and a word with no
   assert.equal(explanationsNeedRefresh(saved, 'A2'), true)
   assert.equal(explanationsNeedRefresh(saved, 'C2'), false)
   assert.equal(explanationsNeedRefresh(story({}, undefined), 'A2'), false)
-  const explanations = await refreshExplanations(saved, 'A2', loadBundled)
+  const { explanations } = await refreshExplanations(saved, 'A2', loadBundled)
   assert.match(explanations.poodle, /^A kind of dog\. More exactly: /)
   assert.match(explanations.relic, /\(This uses words above A2\.\)$/)
   assert.equal(explanations.zork, 'made up')
+})
+
+test('a refresh keeps the part of speech each word was saved with', async () => {
+  // "project" is a verb at its first use, but the reader tapped the noun.
+  const saved = {
+    ...story({ project: 'old' }, 'C2'),
+    body: 'They project the film. The project was fun.',
+    explanationParts: { project: 'n' },
+  }
+  let tagged = false
+  const refreshed = await refreshExplanations(saved, 'C2', loadBundled, () => {
+    tagged = true
+    return new Map()
+  })
+  const noun = await lookupDefinition('project', loadBundled, { partOfSpeech: 'n', level: 'C2' })
+  assert.equal(refreshed.explanations.project, explanationText(noun))
+  const verb = await lookupDefinition('project', loadBundled, { partOfSpeech: 'v', level: 'C2' })
+  assert.notEqual(noun.text, verb.text)
+  assert.deepEqual(refreshed.parts, { project: 'n' })
+  // With every part of speech saved, the story is not tagged at all.
+  assert.equal(tagged, false)
 })
 
 test('saved explanations are kept when the dictionary cannot be loaded', async () => {
@@ -142,12 +168,24 @@ test('saved explanations are kept when the dictionary cannot be loaded', async (
 
 test('a story keeps the level its explanations were looked up for, and its marks', () => {
   upsertStory(story({}, undefined))
-  updateWordExplanation('level-test', 'poodle', 'A kind of dog.', 'A2')
+  updateWordExplanation('level-test', 'poodle', 'A kind of dog.', 'A2', 'n')
   assert.equal(getStory('level-test').explanationLevel, 'A2')
+  assert.deepEqual(getStory('level-test').explanationParts, { poodle: 'n' })
   updateWordMark('level-test', 'relic', 'unknown')
-  updateExplanations('level-test', { poodle: 'an intelligent dog' }, 'C1')
+  updateExplanations('level-test', { explanations: { poodle: 'an intelligent dog' }, parts: { poodle: 'n' } }, 'C1')
   const next = getStory('level-test')
   assert.equal(next.explanationLevel, 'C1')
   assert.deepEqual(next.explanations, { poodle: 'an intelligent dog' })
   assert.deepEqual(next.wordMarks, { poodle: 'unknown', relic: 'unknown' })
+})
+
+test('one new lookup at another level leaves the story marked for a refresh', () => {
+  upsertStory(story({ poodle: 'an A2 explanation' }, 'A2'))
+  updateWordExplanation('level-test', 'relic', 'a C1 explanation', 'C1')
+  assert.equal(getStory('level-test').explanationLevel, 'A2')
+  assert.equal(explanationsNeedRefresh(getStory('level-test'), 'C1'), true)
+  // At a level with the same definitions, the story's level stays current.
+  updateWordExplanation('level-test', 'relic', 'an A1 explanation', 'A1')
+  assert.equal(getStory('level-test').explanationLevel, 'A1')
+  assert.deepEqual(getStory('level-test').explanationParts, { relic: null })
 })

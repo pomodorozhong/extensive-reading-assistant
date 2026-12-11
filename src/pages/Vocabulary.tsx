@@ -3,6 +3,7 @@ import { Badge, Button, Card, Container, Flex, Heading, IconButton, Text, Toolti
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isDebugFixture } from '../lib/debug-fixtures'
+import { whenIdle } from '../lib/dictionary'
 import { explanationsNeedRefresh, refreshExplanations } from '../lib/explanations'
 import {
   loadSettings, loadStories, loadVisibleStories, loadVocabulary, markVocabularyKnown, updateExplanations,
@@ -16,7 +17,9 @@ export function Vocabulary() {
   const sections = groupVocabularyByLevel(words)
 
   // Definitions saved for another Settings level are looked up again for this one, as Story View
-  // does (#14), so the list shows each word's meaning for the reader's current level.
+  // does (#14), so the list shows each word's meaning for the reader's current level. One story at
+  // a time in idle moments, since a story saved before parts of speech were kept is tagged, and the
+  // list updates after each.
   useEffect(() => {
     const level = loadSettings().cefrLevel
     const stale = loadVisibleStories().filter((story) => explanationsNeedRefresh(story, level))
@@ -24,11 +27,12 @@ export function Vocabulary() {
     let cancelled = false
     void (async () => {
       for (const story of stale) {
-        const explanations = await refreshExplanations(story, level)
+        await whenIdle()
         if (cancelled) return
-        if (explanations) updateExplanations(story.id, explanations, level)
+        const refreshed = await refreshExplanations(story, level)
+        if (cancelled) return
+        if (refreshed && updateExplanations(story.id, refreshed, level)) setWords(loadVocabulary())
       }
-      if (!cancelled) setWords(loadVocabulary())
     })()
     return () => {
       cancelled = true

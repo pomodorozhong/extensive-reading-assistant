@@ -295,7 +295,8 @@ export async function lookupDefinition(
   return { ok: false, message: NO_ENTRY }
 }
 
-function whenIdle(): Promise<void> {
+/** Resolves when the browser is idle, or after a short wait where it cannot say. */
+export function whenIdle(): Promise<void> {
   return new Promise((resolve) => {
     if ('requestIdleCallback' in window) {
       requestIdleCallback(() => resolve(), { timeout: 2000 })

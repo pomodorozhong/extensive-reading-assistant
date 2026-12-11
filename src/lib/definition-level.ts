@@ -41,6 +41,11 @@ export function definitionLevel(level: CefrLevel): number {
   return Math.max(CEFR_LEVELS.indexOf(level), CEFR_LEVELS.indexOf('A2'))
 }
 
+/** Whether two Settings levels get the same definitions, so a switch between them changes nothing. */
+export function sameDefinitionLevel(a: CefrLevel | undefined, b: CefrLevel): boolean {
+  return a !== undefined && definitionLevel(a) === definitionLevel(b)
+}
+
 /** A stored definition's level, and a simpler definition with its level when the build made one. */
 export type DefinitionLevels = { level: number; simpler?: { level: number; text: string } }
 

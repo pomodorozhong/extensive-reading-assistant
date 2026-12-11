@@ -1,4 +1,5 @@
 import type { ReadingFont } from './lib/reading-type.ts'
+import type { PartOfSpeech } from './lib/part-of-speech.ts'
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 
@@ -87,4 +88,10 @@ export type Story = {
   explanations: Record<string, string>
   /** The Settings level `explanations` were looked up for; absent on stories saved before #14. */
   explanationLevel?: CefrLevel
+  /**
+   * The part of speech each explanation was looked up as, where the reader tapped the word, so a
+   * refresh for a new level keeps its meaning; null when the tagger gave none. Absent for words
+   * saved before it was kept.
+   */
+  explanationParts?: Record<string, PartOfSpeech | null>
 }
