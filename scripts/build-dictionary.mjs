@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import lemmatize from 'wink-lemmatizer'
 import { glossLevel, UNLISTED } from '../src/lib/definition-level.ts'
 import { CEFR_LEVELS } from '../src/types.ts'
 
@@ -278,9 +279,27 @@ for (const [word, { gloss }] of ordinary) {
 // simpler gloss's level, its form, and its word ("5|0|n|dog"); see definition-level.ts. Levels count
 // from A1 = 0, with 6 for words outside the CEFR lists. An entry with no "word~" key uses such words
 // and has no simpler gloss, the commonest case.
-const synsetByGloss = new Map()
+// Every synset with a given gloss: a few glosses are shared by synsets of different parts of
+// speech or senses, so an entry picks among them by its own part of speech.
+const synsetsByGloss = new Map()
 for (const [key, synset] of glossByOffset) {
-  if (!synsetByGloss.has(synset.gloss)) synsetByGloss.set(synset.gloss, { key, ...synset })
+  if (!synsetsByGloss.has(synset.gloss)) synsetsByGloss.set(synset.gloss, [])
+  synsetsByGloss.get(synset.gloss).push({ key, ...synset })
+}
+
+// The synset an entry's gloss came from. Its part of speech is in the key ("project@n"), or is the
+// ordinary entry's for a plain key, or a name's. Among synsets with the same gloss and part of
+// speech, one that has the word itself comes first; with no part of speech to go by, an entry whose
+// gloss is shared has no simpler gloss rather than one from the wrong synset.
+function entrySynset(key, gloss) {
+  const synsets = synsetsByGloss.get(gloss)
+  if (!synsets) return undefined
+  const [word, keyPos] = key.split('@')
+  const lower = word.toLowerCase()
+  const pos = keyPos || (word === lower ? ordinary.get(lower)?.pos : best.get(lower)?.pos)
+  const matching = pos ? synsets.filter((synset) => synset.key.charAt(0) === pos) : synsets
+  if (matching.length <= 1 || !pos) return matching.length === 1 ? matching[0] : undefined
+  return matching.find((synset) => synset.words.some((candidate) => candidate.toLowerCase() === lower)) ?? matching[0]
 }
 
 // Each CEFR headword's level for each part of speech the lists give it ("pen:n" is A1, and there is
@@ -298,6 +317,14 @@ for (const cefrPath of cefrPaths) {
   }
 }
 
+// A word and the forms it may come from, whose spelling can change ("applied", "studied", "dying").
+function baseForms(word) {
+  const forms = new Set([word, lemmatize.verb(word), lemmatize.noun(word), lemmatize.adjective(word)])
+  const verb = baseVerb(word)
+  if (verb) forms.add(verb)
+  return forms
+}
+
 // The easiest one-word synonym of a synset other than the looked-up word, with its level. It must
 // be in the CEFR lists as the synset's part of speech ("pen" is a noun there, so it never explains
 // the verb "write", and "dogged" is not rated as "dog"), and the synset must be among its first
@@ -308,10 +335,11 @@ function easiestWord(synsetKey, word, senses) {
   const synset = glossByOffset.get(synsetKey)
   if (!synset) return undefined
   const pos = synsetKey.charAt(0)
+  const bases = baseForms(word)
   let best
   for (const candidate of synset.words) {
-    // Not the word itself or its base ("agree" for "agreed").
-    if (word.startsWith(candidate) || candidate.startsWith(word) || !/^[a-z]+$/u.test(candidate)) continue
+    // Not the word itself or its base ("agree" for "agreed", "apply" for "applied").
+    if (bases.has(candidate) || word.startsWith(candidate) || candidate.startsWith(word) || !/^[a-z]+$/u.test(candidate)) continue
     const rank = synsetsByWord.get(`${candidate}:${pos}`)?.indexOf(synsetKey) ?? -1
     if (rank < 0 || rank >= senses) continue
     const level = cefrLevels.get(`${candidate}:${pos}`)
@@ -342,7 +370,7 @@ for (const entries of shards.values()) {
   for (const [key, gloss] of Object.entries(entries)) {
     if (key.endsWith('@')) continue
     const level = glossLevel(gloss)
-    const synset = level > 1 ? synsetByGloss.get(gloss) : undefined
+    const synset = level > 1 ? entrySynset(key, gloss) : undefined
     const simpler = synset && simplerGloss(key.split('@')[0].toLowerCase(), synset)
     if (simpler && simpler.level < level) entries[`${key}~`] = `${level}|${simpler.level}|${simpler.form}|${simpler.word}`
     else if (level < UNLISTED) entries[`${key}~`] = `${level}`
@@ -356,9 +384,10 @@ for (const file of fs.readdirSync(outDir)) {
   }
 }
 
+// Glosses only: not the part-of-speech lists ("word@") or the levels ("word~").
 let words = 0
 for (const [shard, entries] of shards) {
-  words += Object.keys(entries).length
+  words += Object.keys(entries).filter((key) => !key.endsWith('@') && !key.endsWith('~')).length
   fs.writeFileSync(path.join(outDir, `${shard}.json`), JSON.stringify(entries))
 }
 

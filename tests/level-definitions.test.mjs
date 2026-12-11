@@ -22,8 +22,11 @@ const level = (name) => CEFR_LEVELS.indexOf(name)
 test('a definition is as hard as the hardest word it uses', () => {
   assert.equal(glossLevel('a big dog'), level('A1'))
   assert.equal(glossLevel('a device that produces electricity'), level('B1'))
-  // Grammar words, names after the first word, and WordNet's usage notes in parentheses are left out.
+  // Grammar words, names inside a sentence, and WordNet's usage notes in parentheses are left out.
   assert.equal(glossLevel('(of persons) the day after Friday'), level('A1'))
+  // A capital that starts a sentence or a quotation is not a name.
+  assert.equal(glossLevel('Not many. Approximately ten.'), glossLevel('approximately'))
+  assert.equal(glossLevel('as in “Approximately ten”'), glossLevel('approximately'))
   assert.equal(glossLevel('massive plantigrade carnivorous mammal'), UNLISTED)
 })
 
@@ -83,6 +86,18 @@ test('a simpler definition never uses a word in a sense learners do not know', a
     const result = await lookupDefinition(word, loadBundled, { level: 'A2' })
     assert.ok(result.ok && !/“(pen|green|yard)”/.test(result.text), `${word}: ${result.text}`)
   }
+})
+
+test('a simpler definition is never the word\'s own base form', async () => {
+  // "accompanied" shows the verb "accompany", whose synset has "accompany" as a word.
+  const result = await lookupDefinition('accompanied', loadBundled, { level: 'A2' })
+  assert.ok(result.ok && !/“accompany”/.test(result.text), result.text)
+})
+
+test('a simpler definition comes from the entry\'s own synset when its gloss is shared', async () => {
+  // "a human limb" is the gloss of both "arm" and "leg".
+  const result = await lookupDefinition('arm', loadBundled, { level: 'A2' })
+  assert.ok(result.ok && !/“leg”/.test(result.text), result.text)
 })
 
 beforeEach(() => {

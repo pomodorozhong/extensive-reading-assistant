@@ -26,7 +26,7 @@ No new dataset was added; the owner chose to write the app's own learner definit
 
 ## How the build prepares them
 
-`scripts/build-dictionary.mjs` rates every stored definition with `glossLevel` (`src/lib/definition-level.ts`), the hardest word it uses as classified by the same code as the vocabulary report (`src/lib/cefr.ts`). Grammar words, single letters, names after the first word, and WordNet's usage notes in parentheses ("(of persons)") are not counted, and a word in neither CEFR list counts as harder than C2.
+`scripts/build-dictionary.mjs` rates every stored definition with `glossLevel` (`src/lib/definition-level.ts`), the hardest word it uses as classified by the same code as the vocabulary report (`src/lib/cefr.ts`). Grammar words, single letters, names (a capitalized word inside a sentence, not one that starts a sentence or a quotation), and WordNet's usage notes in parentheses ("(of persons)") are not counted, and a word in neither CEFR list counts as harder than C2.
 
 For a definition above A2, the build looks for one simpler definition in the definition's WordNet synset:
 
@@ -34,7 +34,7 @@ For a definition above A2, the build looks for one simpler definition in the def
 - for a noun, the broader word (its hypernym): "A kind of dog.";
 - for a verb, the broader verb: "To travel in a certain way."
 
-The easier word must be in the CEFR lists as that part of speech, so the verb *write* is never "pen", which learners know as a noun, and it must be read in that sense: the synset must be a synonym's first sense ("green" is not "park"; a village green is only its second) or a broader word's first or second. The easiest candidate wins, and a synonym wins a tie. Adjectives' "similar to" links are not used; they proved too loose ("happy" is similar to "bright").
+The easier word must be in the CEFR lists as that part of speech, so the verb *write* is never "pen", which learners know as a noun, and it must be read in that sense: the synset must be a synonym's first sense ("green" is not "park"; a village green is only its second) or a broader word's first or second. The easier word is never the word itself or a form it comes from, even with a spelling change (*accompanied* is never "the same as accompany"). When several synsets share a definition's text, the build uses the one with the entry's part of speech and, among those, the one that has the word (*arm* and *leg* are both "a human limb"). The easiest candidate wins, and a synonym wins a tie. Adjectives' "similar to" links are not used; they proved too loose ("happy" is similar to "bright").
 
 The result is stored beside each entry as `word~`: the definition's level, then the simpler definition's level, form, and word, such as `6|0|n|dog` (levels count from A1 = 0; 6 is outside the lists). An entry with no `word~` uses words outside the lists and has no simpler version, the commonest case. This adds about 94,000 short entries: the dictionary files grow from 11 to 13 MB, the largest to 1.6 MB, still within the service worker's 3 MB precache limit, so they stay available offline as before.
 

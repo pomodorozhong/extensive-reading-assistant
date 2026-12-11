@@ -13,12 +13,16 @@ export const UNLISTED = CEFR_LEVELS.length
  */
 export function glossLevel(text: string): number {
   let hardest = 0
-  let first = true
+  let sentenceStart = true
   for (const token of tokenize(text.replace(/\([^)]*\)/gu, ' '))) {
-    if (token.type !== 'word') continue
-    // A capitalized word after the first is a name ("Friday", "Britain"), not vocabulary.
-    const name = !first && /^\p{Lu}/u.test(token.value)
-    first = false
+    if (token.type !== 'word') {
+      // A new sentence or a quotation starts with a capital that says nothing about the word.
+      if (/[.!?"“]/u.test(token.value)) sentenceStart = true
+      continue
+    }
+    // A capitalized word inside a sentence is a name ("Friday", "Britain"), not vocabulary.
+    const name = !sentenceStart && /^\p{Lu}/u.test(token.value)
+    sentenceStart = false
     if (name) continue
     const word = token.key.replace(/’/gu, "'")
     if (word.length < 2 || Object.hasOwn(GRAMMAR_WORDS, word)) continue
