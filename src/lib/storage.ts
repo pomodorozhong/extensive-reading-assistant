@@ -1,10 +1,10 @@
 import { CEFR_LEVELS, type CefrLevel, type Settings, type Story, type WordMark } from '../types.ts'
-import type { Library } from './backup.ts'
+import { buildBackup, isEmptyImport, planImport, type Library } from './backup.ts'
 import { DEBUG_FIXTURES, EXAMPLE_VOCABULARY, isDebugFixture } from './debug-fixtures.ts'
 import { sameDefinitionLevel } from './definition-level.ts'
 import type { RefreshedExplanations } from './explanations.ts'
 import { DEFAULT_GENERATION_LEVEL, DEFAULT_MODEL } from './generation-options.ts'
-import { localStorageStore, type LibraryStore, type LibraryWrite } from './library-store.ts'
+import { STORIES_KEY, VOCABULARY_KEY, localStorageStore, type LibraryStore, type LibraryWrite } from './library-store.ts'
 import { PROGRESS_KEY, loadProgress } from './progress.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
 import { DEFAULT_READING_SIZE, isReadingFont, normalizeReadingSize } from './reading-type.ts'
@@ -133,8 +133,17 @@ export function saveSettings(settings: Settings): void {
 
 export function loadStories(): Story[] {
   try {
+    return cleanStories(store.readStories())
+  } catch {
+    return []
+  }
+}
+
+/** Stored stories, checked and brought up to date. */
+function cleanStories(value: unknown): Story[] {
+  try {
     // Stories saved before the rename hold the topic as `theme`.
-    const parsed = store.readStories() as Array<Story & { theme?: string }> | null
+    const parsed = value as Array<Story & { theme?: string }> | null
     if (!Array.isArray(parsed)) {
       return []
     }
@@ -163,7 +172,15 @@ function storiesWrite(stories: Story[]): Required<LibraryWrite> {
 
 function readVocabulary(): VocabularyWord[] {
   try {
-    const parsed = store.readVocabulary()
+    return cleanVocabulary(store.readVocabulary())
+  } catch {
+    return []
+  }
+}
+
+/** Stored Vocabulary words, leaving out malformed ones. */
+function cleanVocabulary(parsed: unknown): VocabularyWord[] {
+  try {
     if (!Array.isArray(parsed)) return []
     return parsed.filter((entry): entry is VocabularyWord =>
       entry && typeof entry.key === 'string' && typeof entry.word === 'string' &&
@@ -367,6 +384,31 @@ export function updateExplanations(
 export function loadLibrary(): Library {
   const stories = loadStories()
   return { stories, vocabulary: reconcileVocabulary(readVocabulary(), stories), progress: loadProgress() }
+}
+
+/**
+ * After the library has moved to IndexedDB, a tab still running a version from before the move
+ * keeps saving to the old `localStorage` entries, which the app no longer reads: a word marked there
+ * is lost and a story generated there hidden. Merge those saves in as a backup import would, so
+ * nothing already in the library is lost, and remove the entries once the merge is saved. A failed
+ * save keeps them for the next start.
+ */
+export async function mergeOldTabSaves(): Promise<void> {
+  if (store === localStorageStore) return
+  const stories = localStorageStore.readStories()
+  const vocabulary = localStorageStore.readVocabulary()
+  if (stories === null && vocabulary === null) return
+  const old = { stories: cleanStories(stories), vocabulary: cleanVocabulary(vocabulary), progress: loadProgress() }
+  const plan = planImport(loadLibrary(), buildBackup(old, loadSettings(), ''))
+  if (!isEmptyImport(plan.summary)) {
+    await writeLibrary({ stories: plan.library.stories, vocabulary: plan.library.vocabulary })
+  }
+  try {
+    localStorage.removeItem(STORIES_KEY)
+    localStorage.removeItem(VOCABULARY_KEY)
+  } catch {
+    // Merging the same saves again on the next start changes nothing.
+  }
 }
 
 /**

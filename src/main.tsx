@@ -5,7 +5,7 @@ import { HashRouter } from 'react-router-dom'
 import App from './App.tsx'
 import { LibraryUnavailable } from './components/LibraryUnavailable.tsx'
 import { LibraryUnavailableError, openIndexedDbStore } from './lib/indexeddb-store.ts'
-import { setLibraryStore } from './lib/storage.ts'
+import { mergeOldTabSaves, setLibraryStore } from './lib/storage.ts'
 import '@radix-ui/themes/styles.css'
 import './index.css'
 
@@ -14,7 +14,10 @@ import './index.css'
 let libraryOpened = true
 try {
   const store = await openIndexedDbStore()
-  if (store) setLibraryStore(store)
+  if (store) {
+    setLibraryStore(store)
+    await mergeOldTabSaves().catch((error) => console.warn('Saves from an older tab could not be merged yet.', error))
+  }
 } catch (error) {
   if (!(error instanceof LibraryUnavailableError)) throw error
   console.error(error)

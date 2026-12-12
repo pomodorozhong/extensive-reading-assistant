@@ -98,8 +98,10 @@ async function migrate(db: IDBDatabase): Promise<void> {
   const tx = db.transaction([STORIES, VOCABULARY, META], 'readwrite')
   const meta = tx.objectStore(META)
   const migrated = meta.get(MIGRATED)
+  let copied = false
   migrated.onsuccess = () => {
     if (migrated.result !== undefined) return
+    copied = true
     const stories = legacyList<StoryRecord>(STORIES_KEY, (entry) => typeof entry.id === 'string')
     const words = legacyList<WordRecord>(VOCABULARY_KEY, (entry) => typeof entry.key === 'string')
     const storyStore = tx.objectStore(STORIES)
@@ -112,6 +114,10 @@ async function migrate(db: IDBDatabase): Promise<void> {
     meta.put(new Date().toISOString(), MIGRATED)
   }
   await done(tx)
+
+  // Old entries that reappear after the move were written by a tab still running a version from
+  // before it; storage.ts merges them in (mergeOldTabSaves) and removes them once that is saved.
+  if (!copied && libraryMoved()) return
 
   try {
     // The old entries go first: a localStorage too full for the marker has room once they are gone,
