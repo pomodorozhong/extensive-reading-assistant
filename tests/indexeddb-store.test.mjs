@@ -118,6 +118,28 @@ test('old-tab saves stay in localStorage when merging them cannot be saved', asy
   assert.equal(values.get('era.v1.stories'), undefined)
 })
 
+test('an old-tab save made while the merge is saved is kept for the next start', async () => {
+  await open()
+  values.set('era.v1.stories', JSON.stringify([story('from-old-tab', 'A boat left the harbor.')]))
+  const store = await open()
+  const later = JSON.stringify([story('from-old-tab', 'A boat left the harbor.', { wordMarks: { boat: 'unknown' } })])
+  const write = store.write
+  store.write = function (next) {
+    // The old tab marks a word while the merge is being saved.
+    values.set('era.v1.stories', later)
+    return write.call(this, next)
+  }
+  try {
+    await mergeOldTabSaves()
+  } finally {
+    store.write = write
+  }
+  assert.equal(values.get('era.v1.stories'), later, 'the newer save is not removed')
+  await mergeOldTabSaves()
+  assert.deepEqual(loadStories().find((item) => item.id === 'from-old-tab').wordMarks, { boat: 'unknown' })
+  assert.equal(values.get('era.v1.stories'), undefined)
+})
+
 test('without the IndexedDB library, merging old-tab saves does nothing', async () => {
   await upsertStory(story('only', 'A quiet harbor.'))
   const stored = values.get('era.v1.stories')

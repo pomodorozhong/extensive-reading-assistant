@@ -390,11 +390,13 @@ export function loadLibrary(): Library {
  * After the library has moved to IndexedDB, a tab still running a version from before the move
  * keeps saving to the old `localStorage` entries, which the app no longer reads: a word marked there
  * is lost and a story generated there hidden. Merge those saves in as a backup import would, so
- * nothing already in the library is lost, and remove the entries once the merge is saved. A failed
- * save keeps them for the next start.
+ * nothing already in the library is lost, and remove the entries once the merge is saved, unless the
+ * old tab changed them meanwhile. A failed save keeps them for the next start.
  */
 export async function mergeOldTabSaves(): Promise<void> {
   if (store === localStorageStore) return
+  // What is merged, to remove only that: an old tab may save again while the merge is saved.
+  const read = [STORIES_KEY, VOCABULARY_KEY].map((key) => [key, localStorage.getItem(key)] as const)
   const stories = localStorageStore.readStories()
   const vocabulary = localStorageStore.readVocabulary()
   if (stories === null && vocabulary === null) return
@@ -404,8 +406,9 @@ export async function mergeOldTabSaves(): Promise<void> {
     await writeLibrary({ stories: plan.library.stories, vocabulary: plan.library.vocabulary })
   }
   try {
-    localStorage.removeItem(STORIES_KEY)
-    localStorage.removeItem(VOCABULARY_KEY)
+    for (const [key, value] of read) {
+      if (localStorage.getItem(key) === value) localStorage.removeItem(key)
+    }
   } catch {
     // Merging the same saves again on the next start changes nothing.
   }
