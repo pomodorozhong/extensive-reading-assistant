@@ -114,9 +114,11 @@ async function migrate(db: IDBDatabase): Promise<void> {
   await done(tx)
 
   try {
-    localStorage.setItem(MOVED_KEY, 'yes')
+    // The old entries go first: a localStorage too full for the marker has room once they are gone,
+    // and a marker left unwritten would keep them, and keep it full, on every start.
     localStorage.removeItem(STORIES_KEY)
     localStorage.removeItem(VOCABULARY_KEY)
+    localStorage.setItem(MOVED_KEY, 'yes')
   } catch {
     // Without the marker, a later failure to open falls back to localStorage; the next start sets it.
   }

@@ -71,6 +71,42 @@ test('moves an existing localStorage library into IndexedDB once, then removes t
   assert.deepEqual(loadStories(), before.stories)
 })
 
+test('a localStorage too full for the marker still finishes the move', async () => {
+  const before = await seedLegacy()
+  // Full: any write that would store more than is stored now is refused, as a browser at its quota does.
+  const size = () => [...values].reduce((total, [key, value]) => total + key.length + value.length, 0)
+  const full = size()
+  const setItem = localStorage.setItem
+  localStorage.setItem = (key, value) => {
+    if (size() - (values.get(key)?.length ?? 0) + String(value).length + key.length > full) {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError')
+    }
+    setItem(key, value)
+  }
+  await open()
+  assert.equal(values.get('era.v1.stories'), undefined)
+  assert.equal(values.get('era.v1.vocabulary'), undefined)
+  assert.equal(values.get('era.v1.library-in-indexeddb'), 'yes')
+  assert.deepEqual(loadStories(), before.stories)
+})
+
+test('a library moved without its marker has the old entries cleared and the marker set on the next start', async () => {
+  const before = await seedLegacy()
+  const legacy = { stories: values.get('era.v1.stories'), vocabulary: values.get('era.v1.vocabulary') }
+  await open()
+  // As an earlier version left it when localStorage was too full for the marker.
+  values.delete('era.v1.library-in-indexeddb')
+  values.set('era.v1.stories', legacy.stories)
+  values.set('era.v1.vocabulary', legacy.vocabulary)
+  await updateWordMark('newer', 'sat', 'unknown')
+  await open()
+  assert.equal(values.get('era.v1.stories'), undefined)
+  assert.equal(values.get('era.v1.vocabulary'), undefined)
+  assert.equal(values.get('era.v1.library-in-indexeddb'), 'yes')
+  assert.equal(loadStories().find((item) => item.id === 'newer').wordMarks.sat, 'unknown', 'the stale copy is not read')
+  assert.equal(loadStories().length, before.stories.length)
+})
+
 test('a new reader starts with an empty library in IndexedDB', async () => {
   await open()
   assert.deepEqual(loadStories(), [])
