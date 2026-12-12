@@ -364,7 +364,7 @@ test('aborting a slow request reports a cancellation instead of a failure', asyn
   assert.deepEqual(loadStories(), [])
 })
 
-test('a failed save reports false and leaves saved stories and vocabulary unchanged', () => {
+test('a failed save reports false and leaves saved stories and vocabulary unchanged', async () => {
   const existing = createGeneratedStory({ title: 'Kept', body: 'A cat sits.' }, choices)
   existing.wordMarks = { cat: 'unknown' }
   upsertStory(existing)
@@ -381,11 +381,11 @@ test('a failed save reports false and leaves saved stories and vocabulary unchan
     },
   })
   const story = createGeneratedStory({ title: 'New', body: 'A dog runs.' }, choices)
-  assert.equal(trySaveNewStory(story), false)
+  assert.equal(await trySaveNewStory(story), false)
   assert.deepEqual(loadStories().map((item) => item.id), [existing.id])
   assert.equal(JSON.stringify(loadVocabulary()), vocabularyBefore)
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
-  assert.equal(trySaveNewStory(story), true)
+  assert.equal(await trySaveNewStory(story), true)
   assert.deepEqual(loadStories().map((item) => item.id), [story.id, existing.id])
 })
 

@@ -5,6 +5,7 @@ import {
   backupFileName, buildBackup, describeBackup, isEmptyImport, parseBackup, planImport,
   type Backup, type ImportSummary,
 } from '../lib/backup'
+import { requestPersistentStorage } from '../lib/persistent-storage'
 import { DEFAULT_SETTINGS, loadLibrary, loadSettings, saveLibrary } from '../lib/storage'
 
 function count(n: number, one: string, many = `${one}s`): string {
@@ -49,6 +50,7 @@ export function BackupSection() {
 
   function handleExport() {
     setMessage(null)
+    requestPersistentStorage()
     const exportedAt = new Date().toISOString()
     const backup = buildBackup(loadLibrary(), loadSettings(), exportedAt)
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
@@ -75,16 +77,17 @@ export function BackupSection() {
     setPreview({ fileName: file.name, backup: parsed.backup, summary: planImport(loadLibrary(), parsed.backup).summary })
   }
 
-  function handleApply() {
+  async function handleApply() {
     if (!preview) return
     // Plan again from what is stored now, in case another tab changed it since the preview.
     const plan = planImport(loadLibrary(), preview.backup)
     try {
-      saveLibrary(plan.library)
+      await saveLibrary(plan.library)
     } catch {
       setMessage({ text: 'The import could not be saved, perhaps because browser storage is full. Nothing was changed.', error: true })
       return
     }
+    requestPersistentStorage()
     setPreview(null)
     setMessage({ text: `Imported. ${summaryLines(plan.summary).join('; ')}.`, error: false })
   }
@@ -148,7 +151,7 @@ export function BackupSection() {
             <Callout.Text>Your settings here stay as they are.</Callout.Text>
             <Flex gap="2" wrap="wrap">
               {!isEmptyImport(preview.summary) && (
-                <Button type="button" size="1" onClick={handleApply}>
+                <Button type="button" size="1" onClick={() => void handleApply()}>
                   Import
                 </Button>
               )}

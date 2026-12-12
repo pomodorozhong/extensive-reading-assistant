@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { loadVocabulary } from '../lib/storage'
 import { Onboarding } from './Onboarding'
 import { PwaStatus } from './PwaStatus'
+import { SaveErrorStatus } from './SaveErrorStatus'
 
 const NAV = [
   { to: '/new', label: 'New Story' },
@@ -73,6 +74,7 @@ export function Layout() {
         <Outlet />
       </main>
       <PwaStatus />
+      <SaveErrorStatus />
       <Onboarding />
     </div>
   )

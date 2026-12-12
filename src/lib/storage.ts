@@ -2,6 +2,7 @@ import { CEFR_LEVELS, type CefrLevel, type Settings, type Story, type WordMark }
 import type { Library } from './backup.ts'
 import { DEBUG_FIXTURES, EXAMPLE_VOCABULARY, isDebugFixture } from './debug-fixtures.ts'
 import { DEFAULT_GENERATION_LEVEL, DEFAULT_MODEL } from './generation-options.ts'
+import { localStorageStore, type LibraryStore, type LibraryWrite } from './library-store.ts'
 import { PROGRESS_KEY, loadProgress } from './progress.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
 import { DEFAULT_READING_SIZE, isReadingFont, normalizeReadingSize } from './reading-type.ts'
@@ -9,10 +10,40 @@ import { normalizeWord } from './tokenize.ts'
 import { reconcileVocabulary, type VocabularyWord } from './vocabulary.ts'
 
 const SETTINGS_KEY = 'era.v1.settings'
-const STORIES_KEY = 'era.v1.stories'
 const FIXTURE_STATE_KEY = 'era.v1.debug-fixtures'
-const VOCABULARY_KEY = 'era.v1.vocabulary'
 const API_KEY_KEY = 'era.v1.gemini-key'
+
+let store: LibraryStore = localStorageStore
+
+/** Keep stories and Vocabulary in another store, such as IndexedDB once it has opened (#60). */
+export function setLibraryStore(next: LibraryStore): void {
+  store = next
+}
+
+const saveErrorListeners = new Set<(error: unknown) => void>()
+
+/** Hear about a word mark, definition, or Vocabulary change the browser refused to save. */
+export function subscribeSaveErrors(listener: (error: unknown) => void): () => void {
+  saveErrorListeners.add(listener)
+  return () => saveErrorListeners.delete(listener)
+}
+
+function writeLibrary(next: LibraryWrite): Promise<void> {
+  try {
+    return store.write(next)
+  } catch (error) {
+    return Promise.reject(error)
+  }
+}
+
+function reportSaveError(error: unknown): void {
+  for (const listener of saveErrorListeners) listener(error)
+}
+
+/** Save a change made while reading; a refused save is reported to the reader instead of thrown. */
+function writeReported(next: LibraryWrite): void {
+  writeLibrary(next).catch(reportSaveError)
+}
 
 // A key the reader chose not to remember lives only here, so a reload or closed tab forgets it.
 let sessionApiKey = ''
@@ -99,12 +130,8 @@ export function saveSettings(settings: Settings): void {
 
 export function loadStories(): Story[] {
   try {
-    const raw = localStorage.getItem(STORIES_KEY)
-    if (!raw) {
-      return []
-    }
     // Stories saved before the rename hold the topic as `theme`.
-    const parsed = JSON.parse(raw) as Array<Story & { theme?: string }>
+    const parsed = store.readStories() as Array<Story & { theme?: string }> | null
     if (!Array.isArray(parsed)) {
       return []
     }
@@ -124,17 +151,16 @@ export function loadStories(): Story[] {
   }
 }
 
-function saveStories(stories: Story[]): void {
+/** The stories and Vocabulary to save for a new story list. */
+function storiesWrite(stories: Story[]): Required<LibraryWrite> {
   // Capture old sources before removal/replacement, even before Vocabulary is opened.
   const previous = reconcileVocabulary(readVocabulary(), loadStories())
-  const vocabulary = reconcileVocabulary(previous, stories)
-  writeVocabulary(vocabulary)
-  localStorage.setItem(STORIES_KEY, JSON.stringify(stories))
+  return { stories, vocabulary: reconcileVocabulary(previous, stories) }
 }
 
 function readVocabulary(): VocabularyWord[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(VOCABULARY_KEY) ?? '[]')
+    const parsed = store.readVocabulary()
     if (!Array.isArray(parsed)) return []
     return parsed.filter((entry): entry is VocabularyWord =>
       entry && typeof entry.key === 'string' && typeof entry.word === 'string' &&
@@ -150,16 +176,12 @@ function readVocabulary(): VocabularyWord[] {
   }
 }
 
-function writeVocabulary(words: VocabularyWord[]): void {
-  const json = JSON.stringify(words)
-  if (localStorage.getItem(VOCABULARY_KEY) !== json) localStorage.setItem(VOCABULARY_KEY, json)
-}
-
 /** Seed legacy saved marks automatically and preserve removed-story snapshots. */
 export function loadVocabulary(): VocabularyWord[] {
   const saved = loadStories()
   const words = reconcileVocabulary(readVocabulary(), saved)
-  writeVocabulary(words)
+  // Seeding is a convenience: if it cannot be saved, the words are seeded again next time.
+  writeLibrary({ vocabulary: words }).catch(() => {})
   // Fixture state persists separately. Overlay enabled fixtures without archiving
   // their words as removed-story sources when the debugging option is turned off.
   const savedIds = new Set(saved.map((story) => story.id))
@@ -181,9 +203,9 @@ export function markVocabularyKnown(key: string): void {
   const savedIds = new Set(saved.map((story) => story.id))
   // Unsaved starters have no marks to change, so only fixtures need their separate state updated.
   const fixtures = loadVisibleStories().filter((story) => isDebugFixture(story.id) && !savedIds.has(story.id))
-  saveStories(saved.map((story) => markStoryWordKnown(story, normalized)))
+  const { stories, vocabulary } = storiesWrite(saved.map((story) => markStoryWordKnown(story, normalized)))
+  writeReported({ stories, vocabulary: vocabulary.filter((word) => word.key !== normalized) })
   for (const fixture of fixtures) saveStoryChanges(markStoryWordKnown(fixture, normalized))
-  writeVocabulary(readVocabulary().filter((word) => word.key !== normalized))
 }
 
 type FixtureState = Pick<Story, 'wordMarks' | 'explanations'>
@@ -230,10 +252,10 @@ function saveStoryChanges(story: Story): void {
   const index = saved.findIndex((item) => item.id === story.id)
   if (index >= 0) {
     saved[index] = story
-    saveStories(saved)
+    writeReported(storiesWrite(saved))
   } else if (isStarterStory(story.id)) {
     // The first change to a starter saves a full copy under its own id, after the reader's stories.
-    saveStories([...saved, story])
+    writeReported(storiesWrite([...saved, story]))
   } else if (isDebugFixture(story.id) && loadSettings().showDebugFixtures) {
     const state = loadFixtureState()
     // Example words are an overlay too: store only marks that differ from it, so turning
@@ -243,20 +265,24 @@ function saveStoryChanges(story: Story): void {
       Object.entries(story.wordMarks).filter(([key, mark]) => examples[key] !== mark),
     )
     state[story.id] = { wordMarks, explanations: story.explanations }
-    localStorage.setItem(FIXTURE_STATE_KEY, JSON.stringify(state))
+    try {
+      localStorage.setItem(FIXTURE_STATE_KEY, JSON.stringify(state))
+    } catch (error) {
+      reportSaveError(error)
+    }
   }
 }
 
-export function upsertStory(story: Story): void {
+export function upsertStory(story: Story): Promise<void> {
   const stories = loadStories().filter((item) => item.id !== story.id)
   stories.unshift(story)
-  saveStories(stories)
+  return writeLibrary(storiesWrite(stories))
 }
 
 /** Save a newly generated story, reporting a failed browser-storage write instead of throwing. */
-export function trySaveNewStory(story: Story): boolean {
+export async function trySaveNewStory(story: Story): Promise<boolean> {
   try {
-    upsertStory(story)
+    await upsertStory(story)
     return true
   } catch {
     return false
@@ -305,23 +331,17 @@ export function loadLibrary(): Library {
  * Replace the library with an imported one. If any write fails, such as when storage is full, the
  * earlier entries are put back, so a failed import changes nothing.
  */
-export function saveLibrary(library: Library): void {
-  const entries: Array<[string, string]> = [
-    [VOCABULARY_KEY, JSON.stringify(library.vocabulary)],
-    [STORIES_KEY, JSON.stringify(library.stories)],
-    [PROGRESS_KEY, JSON.stringify(library.progress)],
-  ]
-  const previous = entries.map(([key]) => [key, localStorage.getItem(key)] as const)
+export async function saveLibrary(library: Library): Promise<void> {
+  const previousProgress = localStorage.getItem(PROGRESS_KEY)
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(library.progress))
   try {
-    for (const [key, value] of entries) localStorage.setItem(key, value)
+    await writeLibrary({ stories: library.stories, vocabulary: library.vocabulary })
   } catch (error) {
-    for (const [key, value] of previous) {
-      try {
-        if (value === null) localStorage.removeItem(key)
-        else localStorage.setItem(key, value)
-      } catch {
-        // Putting back an entry that was there before cannot need more room than it had.
-      }
+    try {
+      if (previousProgress === null) localStorage.removeItem(PROGRESS_KEY)
+      else localStorage.setItem(PROGRESS_KEY, previousProgress)
+    } catch {
+      // Putting back an entry that was there before cannot need more room than it had.
     }
     throw error
   }
