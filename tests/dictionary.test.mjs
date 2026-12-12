@@ -282,6 +282,12 @@ test('past forms spelled like another word show their verb when the sentence mak
   // As nouns they keep their own meaning.
   await assertResolvesIn('He sat on the ground.', 'ground', 'ground')
   await assertResolvesIn('He has a wound.', 'wound', 'wound')
+  // After a helper verb they are base forms: to cut down a tree, and to injure (its own entry, the
+  // noun, as the tags cannot be saved with the definition), not "descend" or "wind".
+  await assertResolvesIn('They will fell the old oak.', 'fell', 'fell')
+  await assertResolvesIn('They want to fell the tree.', 'fell', 'fell')
+  await assertResolvesIn('The bullet will wound him.', 'wound', 'wound')
+  await assertResolvesIn('It did not wound him.', 'wound', 'wound')
 })
 
 // WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,

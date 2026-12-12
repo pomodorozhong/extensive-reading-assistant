@@ -49,10 +49,11 @@ const IRREGULAR: Record<string, string> = {
 }
 
 // Past forms spelled like another word: used only when the sentence makes them a verb, since
-// "the ground" and "a wound" are nouns, and "fell" alone is the verb for cutting down a tree.
+// "the ground" and "a wound" are nouns, and not after a helper verb (part-of-speech.ts), where
+// "will wound" is to injure and "will fell" to cut down a tree.
 // "lay" (also the present of "lay") and "rose" (which the tagger takes for the flower even in
 // "the sun rose") are left out: the sentence's tags cannot tell them apart.
-const PAST_OF: Record<string, string> = {
+export const PAST_OF: Record<string, string> = {
   fell: 'fall',
   ground: 'grind',
   wound: 'wind',
