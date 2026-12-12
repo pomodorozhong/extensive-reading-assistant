@@ -273,6 +273,17 @@ test('a helper verb used as a noun or a month shows the noun', async () => {
   }
 })
 
+// "fell", "ground", and "wound" are also words of their own, which won over the verb they are the
+// past of: "the leaves fell" was "cause to fall by delivering a blow".
+test('past forms spelled like another word show their verb when the sentence makes them one', async () => {
+  await assertResolvesIn('The leaves fell.', 'fell', 'fall@v')
+  await assertResolvesIn('He ground the coffee.', 'ground', 'grind@v')
+  await assertResolvesIn('The road wound up the hill.', 'wound', 'wind@v')
+  // As nouns they keep their own meaning.
+  await assertResolvesIn('He sat on the ground.', 'ground', 'ground')
+  await assertResolvesIn('He has a wound.', 'wound', 'wound')
+})
+
 // WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,
 // means the English one.
 test('the learner list can choose a name\'s entry', async () => {

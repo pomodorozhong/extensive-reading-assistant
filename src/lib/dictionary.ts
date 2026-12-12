@@ -48,6 +48,16 @@ const IRREGULAR: Record<string, string> = {
   went: 'go',
 }
 
+// Past forms spelled like another word: used only when the sentence makes them a verb, since
+// "the ground" and "a wound" are nouns, and "fell" alone is the verb for cutting down a tree.
+// "lay" (also the present of "lay") and "rose" (which the tagger takes for the flower even in
+// "the sun rose") are left out: the sentence's tags cannot tell them apart.
+const PAST_OF: Record<string, string> = {
+  fell: 'fall',
+  ground: 'grind',
+  wound: 'wind',
+}
+
 // Helper verbs that are also everyday nouns ("a can of soda", "his will", "a must") or a month
 // ("in May"): as nouns in their sentence, the entry to show instead of the grammar meaning. The
 // month is the capitalized entry, since WordNet's lowercase "may" is a shrub.
@@ -113,7 +123,7 @@ function partForms(normalized: string, forms: string[], partOfSpeech: PartOfSpee
   const base = normalized.endsWith("'s") ? normalized.slice(0, -2) : normalized
   switch (partOfSpeech) {
     case 'v':
-      return unique([IRREGULAR[normalized], normalized, lemmatize.verb(base), ...verbStems(normalized, forms)].filter(Boolean))
+      return unique([IRREGULAR[normalized] ?? PAST_OF[normalized], normalized, lemmatize.verb(base), ...verbStems(normalized, forms)].filter(Boolean))
     case 'n':
       return unique([normalized, base, lemmatize.noun(base)])
     case 'a':
