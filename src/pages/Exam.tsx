@@ -5,7 +5,7 @@ import { ExamResults } from '../components/ExamResults'
 import { buildVocabularyExam, practiceMissedQuestions, storyCandidates } from '../lib/exam'
 import { loadProgress, saveVocabularyResult, scoreAnswers, type ExamQuestion, type ExamResult } from '../lib/progress'
 import { isStarterStory } from '../lib/starter-stories'
-import { loadStories, loadVisibleStories, loadVocabulary } from '../lib/storage'
+import { loadSettings, loadStories, loadVisibleStories, loadVocabulary } from '../lib/storage'
 
 type Source = 'stories' | 'vocabulary'
 
@@ -38,7 +38,7 @@ export function Exam() {
   async function start(from: Source, size: number) {
     setError(null)
     setPhase({ name: 'building' })
-    const outcome = await buildVocabularyExam(from, size, stories, saved)
+    const outcome = await buildVocabularyExam(from, size, stories, saved, loadSettings().cefrLevel)
     if (!outcome.ok) {
       setError(outcome.message)
       setPhase({ name: 'setup' })

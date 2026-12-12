@@ -22,7 +22,7 @@ import { ExamButton } from '../components/ExamButton'
 import { StoryChips } from '../components/StoryChips'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
-import { lookupDefinition, preloadShards } from '../lib/dictionary'
+import { lookupDefinition, preloadShards, whenIdle } from '../lib/dictionary'
 import { tagPartsOfSpeech, type PartOfSpeech } from '../lib/part-of-speech'
 import { loadProgress } from '../lib/progress'
 import {
@@ -34,7 +34,8 @@ import {
   isReadingFont,
 } from '../lib/reading-type'
 import type { ReadingFont } from '../lib/reading-type'
-import { getStory, loadSettings, saveSettings, updateWordExplanation, updateWordMark } from '../lib/storage'
+import { getStory, loadSettings, saveSettings, updateExplanations, updateWordExplanation, updateWordMark } from '../lib/storage'
+import { explanationsNeedRefresh, explanationText, refreshExplanations } from '../lib/explanations'
 import { splitSectionBreaks, tokenize } from '../lib/tokenize'
 import type { Story, WordMark } from '../types'
 
@@ -68,6 +69,8 @@ function StoryReader({ id }: { id: string | undefined }) {
   const [showVocabularyReport] = useState(() => loadSettings().showVocabularyReport)
   const [readingSize, setReadingSize] = useState(() => loadSettings().readingSize)
   const [readingFont, setReadingFont] = useState<ReadingFont>(() => loadSettings().readingFont)
+  // Definitions are chosen for the Settings level (#14).
+  const [level] = useState(() => loadSettings().cefrLevel)
   // A lookup is 'pending' for its first moments and 'slow' once it is worth a spinner.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, 'pending' | 'slow'>>({})
   const [lookupErrors, setLookupErrors] = useState<Record<string, string>>({})
@@ -112,6 +115,36 @@ function StoryReader({ id }: { id: string | undefined }) {
     })
     return entries
   }, [story, tokens])
+
+  // The story's parts of speech, tagged once per text.
+  function storyTags(body: string): Map<number, PartOfSpeech> {
+    if (partsOfSpeech.current?.body !== body) {
+      partsOfSpeech.current = { body, tags: tagPartsOfSpeech(body, tokenize(body)) }
+    }
+    return partsOfSpeech.current.tags
+  }
+
+  // Explanations saved for another Settings level, or before levels, are looked up again for this
+  // one, so changing the level reaches words already saved. Marks are left as they are. It waits
+  // for an idle moment, since a word saved before parts of speech were kept needs the story tagged.
+  useEffect(() => {
+    const current = storyRef.current
+    if (!current || !explanationsNeedRefresh(current, level)) return
+    let cancelled = false
+    void whenIdle().then(async () => {
+      if (cancelled) return
+      const refreshed = await refreshExplanations(current, level, undefined, () => storyTags(current.body))
+      if (cancelled || !refreshed || storyRef.current?.id !== current.id) return
+      const saved = updateExplanations(current.id, refreshed, level)
+      if (saved) {
+        storyRef.current = saved
+        setStory(saved)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [story?.id, level])
 
   // The Vocabulary card can scroll on its own, so keep the highlighted row in view.
   useEffect(() => {
@@ -196,11 +229,7 @@ function StoryReader({ id }: { id: string | undefined }) {
   // A word's part of speech where the reader tapped it, which picks the noun or the verb of a
   // word such as "project". Explanations are kept per word, so the first tapped use decides.
   function partOfSpeechAt(index: number): PartOfSpeech | undefined {
-    const body = storyRef.current?.body ?? ''
-    if (partsOfSpeech.current?.body !== body) {
-      partsOfSpeech.current = { body, tags: tagPartsOfSpeech(body, tokenize(body)) }
-    }
-    return partsOfSpeech.current.tags.get(index)
+    return storyTags(storyRef.current?.body ?? '').get(index)
   }
 
   async function lookupWord(key: string, index: number, currentStory: Story, showSpinnerNow = false) {
@@ -219,9 +248,11 @@ function StoryReader({ id }: { id: string | undefined }) {
       return next
     })
 
+    const partOfSpeech = partOfSpeechAt(index)
     const result = await lookupDefinition(key, undefined, {
       mayBeName: !lowercaseKeys.has(key),
-      partOfSpeech: partOfSpeechAt(index),
+      partOfSpeech,
+      level,
     })
 
     window.clearTimeout(spinnerTimer)
@@ -242,7 +273,7 @@ function StoryReader({ id }: { id: string | undefined }) {
       return
     }
 
-    const saved = updateWordExplanation(latest.id, key, result.text)
+    const saved = updateWordExplanation(latest.id, key, explanationText(result), level, partOfSpeech)
     if (saved) {
       storyRef.current = saved
       setStory(saved)

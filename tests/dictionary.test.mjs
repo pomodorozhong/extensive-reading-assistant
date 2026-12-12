@@ -148,7 +148,7 @@ test('grammar glosses are keyed by the lowercase spelling with a straight apostr
 // "battery" a group of guns. data/dictionary/learner-senses.json picks the everyday one.
 test('everyday words show their learner meaning, and inflected forms find it too', async () => {
   for (const [word, meaning] of [
-    ['new', /not existing before/],
+    ['new', /not there before/],
     ['battery', /produces electricity/],
     ['bank', /financial institution/],
     ['took', /carry it or bring it/],

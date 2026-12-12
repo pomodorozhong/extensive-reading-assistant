@@ -1,5 +1,6 @@
-import { CEFR_LEVELS, type Settings, type Story } from '../types.ts'
+import { CEFR_LEVELS, type CefrLevel, type Settings, type Story } from '../types.ts'
 import { classifyWord } from './cefr.ts'
+import { explanationText } from './explanations.ts'
 import { callGemini } from './generate.ts'
 import type { ExamQuestion } from './progress.ts'
 import { lookupDefinition } from './dictionary.ts'
@@ -203,15 +204,20 @@ export function storyWordCandidates(story: Story): Candidate[] {
   return [...shuffled(saved), ...hardestFirst.map((entry) => entry.candidate)]
 }
 
-async function resolve(candidates: Candidate[], wanted: number, maxTries: number): Promise<VocabularyTarget[]> {
+async function resolve(
+  candidates: Candidate[],
+  wanted: number,
+  maxTries: number,
+  level?: CefrLevel,
+): Promise<VocabularyTarget[]> {
   const found: VocabularyTarget[] = []
   for (const candidate of candidates.slice(0, maxTries)) {
     if (found.length >= wanted) break
-    const result = await lookupDefinition(candidate.key, undefined, { mayBeName: false })
+    const result = await lookupDefinition(candidate.key, undefined, { mayBeName: false, level })
     if (result.ok) {
       found.push({
         word: candidate.word,
-        definition: result.text,
+        definition: explanationText(result),
         sentence: candidate.sentence,
         story: candidate.story,
       })
@@ -234,16 +240,19 @@ export async function buildVocabularyExam(
   count: number,
   stories: Story[],
   saved: VocabularyWord[],
+  // The Settings level: definitions in the questions are chosen for it, as in Story View (#14).
+  level?: CefrLevel,
 ): Promise<QuestionsResult> {
   const fromStories = shuffled(storyCandidates(stories))
   const primary = source === 'vocabulary' ? shuffled(vocabularyTargets(saved)) : fromStories
-  const targets = await resolve(primary, count, count * 4)
+  const targets = await resolve(primary, count, count * 4, level)
   // Wrong answers come from other words in the library, so a short list still gets a full quiz.
   const savedKeys = new Set(primary.map((candidate) => candidate.key))
   const extras = await resolve(
     fromStories.filter((candidate) => !savedKeys.has(candidate.key)),
     count * 3 + 6,
     count * 6 + 12,
+    level,
   )
   const questions = makeVocabularyQuestions(targets, [...targets, ...extras].map((target) => target.definition), count)
   if (questions.length === 0) {

@@ -1,7 +1,9 @@
 import {
-  CEFR_LEVELS, POINTS_OF_VIEW, TEXT_TYPES, TONES, type Settings, type Story, type StoryGeneration, type WordMark,
+  CEFR_LEVELS, POINTS_OF_VIEW, TEXT_TYPES, TONES, type CefrLevel, type Settings, type Story, type StoryGeneration,
+  type WordMark,
 } from '../types.ts'
 import { isDebugFixture } from './debug-fixtures.ts'
+import { sameDefinitionLevel } from './definition-level.ts'
 import { READING_MINUTE_OPTIONS } from './generation-options.ts'
 import type { ExamResult, Progress } from './progress.ts'
 import { isReadingFont, normalizeReadingSize } from './reading-type.ts'
@@ -33,7 +35,19 @@ export type Library = {
 export type BackupSettings = Pick<Settings, 'cefrLevel' | 'model' | 'apiBaseUrl' | 'readingSize' | 'readingFont'>
 
 /** A starter's text comes from the app bundle, so a backup carries only the reader's changes. */
-export type StarterMarks = Pick<Story, 'id' | 'wordMarks' | 'explanations'>
+export type StarterMarks = Pick<Story, 'id' | 'wordMarks' | 'explanations' | 'explanationLevel' | 'explanationParts'>
+
+// A story's marks and definitions, with the level and parts of speech the definitions were looked
+// up for (#14), so a restored story is not looked up again for the wrong part of speech.
+function starterMarks({ id, wordMarks, explanations, explanationLevel, explanationParts }: StarterMarks): StarterMarks {
+  return {
+    id,
+    wordMarks,
+    explanations,
+    ...(explanationLevel ? { explanationLevel } : {}),
+    ...(explanationParts ? { explanationParts } : {}),
+  }
+}
 
 export type Backup = {
   format: typeof BACKUP_FORMAT
@@ -62,7 +76,7 @@ export function buildBackup(library: Library, settings: Settings, exportedAt: st
     stories: stories.filter((story) => !isStarterStory(story.id)),
     starters: stories
       .filter((story) => isStarterStory(story.id))
-      .map(({ id, wordMarks, explanations }) => ({ id, wordMarks, explanations })),
+      .map(starterMarks),
     vocabulary: library.vocabulary,
     progress: library.progress,
   }
@@ -125,6 +139,21 @@ function parseStory(value: unknown, index: number): Story {
     createdAt: value.createdAt,
     wordMarks: marksRecord(value.wordMarks, where),
     explanations: stringRecord(value.explanations, where),
+    ...explanationDetails(value),
+  }
+}
+
+const PARTS_OF_SPEECH: readonly unknown[] = ['n', 'v', 'a', 'r', 'name', null]
+
+// The optional level and parts of speech of a story's definitions. A wrong value is left out, which
+// only makes the app look the definitions up again.
+function explanationDetails(value: Record<string, unknown>): Pick<Story, 'explanationLevel' | 'explanationParts'> {
+  const parts = isRecord(value.explanationParts)
+    ? Object.fromEntries(Object.entries(value.explanationParts).filter(([, part]) => PARTS_OF_SPEECH.includes(part)))
+    : undefined
+  return {
+    ...(oneOf(CEFR_LEVELS, value.explanationLevel) ? { explanationLevel: value.explanationLevel as CefrLevel } : {}),
+    ...(parts ? { explanationParts: parts as Story['explanationParts'] } : {}),
   }
 }
 
@@ -141,7 +170,12 @@ function isGeneration(value: unknown): value is StoryGeneration {
 function parseStarter(value: unknown, index: number): StarterMarks {
   const where = `Starter story ${index + 1}`
   if (!isRecord(value) || typeof value.id !== 'string') fail(`${where} has no ID.`)
-  return { id: value.id, wordMarks: marksRecord(value.wordMarks, where), explanations: stringRecord(value.explanations, where) }
+  return {
+    id: value.id,
+    wordMarks: marksRecord(value.wordMarks, where),
+    explanations: stringRecord(value.explanations, where),
+    ...explanationDetails(value),
+  }
 }
 
 function isSource(value: unknown): value is VocabularySource {
@@ -227,7 +261,7 @@ export function parseBackup(text: string, defaults: Settings): ParseResult {
           ...stories.filter((story) => isStarterStory(story.id)),
         ]
           .filter((starter) => isStarterStory(starter.id))
-          .map(({ id, wordMarks, explanations }) => ({ id, wordMarks, explanations })),
+          .map(starterMarks),
         vocabulary: parseVocabulary(data.vocabulary),
         progress: parseProgress(data.progress),
       },
@@ -309,14 +343,32 @@ function mergeMarks(story: Story, from: StarterMarks, onlyMissing: boolean, coun
     }
   }
   const explanations = { ...story.explanations }
+  const explanationParts = { ...story.explanationParts }
   const definitionKeys = new Set(Object.keys(explanations).map(normalizeWord))
+  let added = 0
   for (const [key, text] of Object.entries(from.explanations)) {
     if (definitionKeys.has(normalizeWord(key)) || !text.trim()) continue
     explanations[key] = text
+    if (from.explanationParts && Object.hasOwn(from.explanationParts, key)) explanationParts[key] = from.explanationParts[key]
     definitionKeys.add(normalizeWord(key))
-    counts.definitionsAdded++
+    added++
   }
-  return { ...story, wordMarks, explanations }
+  counts.definitionsAdded += added
+  if (added === 0) return { ...story, wordMarks }
+  // The story's level says what all its definitions were looked up for. Definitions from the backup
+  // keep it only when both sides agree; otherwise it is left out, so the app looks them all up again.
+  const { explanationLevel: _, ...rest } = story
+  const hadDefinitions = Object.keys(story.explanations).length > 0
+  const level = hadDefinitions
+    ? from.explanationLevel && sameDefinitionLevel(story.explanationLevel, from.explanationLevel) ? story.explanationLevel : undefined
+    : from.explanationLevel
+  return {
+    ...rest,
+    wordMarks,
+    explanations,
+    ...(level ? { explanationLevel: level } : {}),
+    ...(Object.keys(explanationParts).length > 0 ? { explanationParts } : {}),
+  }
 }
 
 function total(counts: MergeCounts): number {

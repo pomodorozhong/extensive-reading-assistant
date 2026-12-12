@@ -7,6 +7,7 @@
 - [Generation verification](development.md#verify-generation-without-a-live-api): mocked tests and the loopback-only browser fixture.
 - [CEFR vocabulary validation](cefr-vocabulary-validation.md): implementation, flowcharts, and coverage audit.
 - [Vocabulary verification](vocabulary-verification.md): disposable fixtures and persistence checks.
+- [Definitions for the reader's level](level-definitions.md): how definitions are chosen for the Settings CEFR level, the simpler definitions built from WordNet, sources, coverage, and limitations (#14, 2026-12).
 - [Dictionary audit](dictionary-audit.md): how often lookups show a wrong, unhelpful, or missing meaning, with examples, ranked fixes, and the results of fixes 1 to 5 (#59, 2026-12).
 - [Bundled CEFR vocabulary](../data/cefr/README.md): source attribution, calculation, and limitations.
 

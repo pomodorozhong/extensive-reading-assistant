@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually `http://localhost:5173`).
 
 Build a production bundle with `npm run build`. Preview it with `npm run preview`.
 
-Run `npm run test:dictionary` to check that inflected words such as *met*, *children*, and *happier* find their base-form definitions, and that a word a story writes in lowercase, such as *banks*, finds the base word rather than a name. It rebuilds the bundled WordNet files first. It also checks that every token of the [dictionary audit](dictionary-audit.md) sample still shows the gloss it was last judged on.
+Run `npm run test:dictionary` to check that inflected words such as *met*, *children*, and *happier* find their base-form definitions, and that a word a story writes in lowercase, such as *banks*, finds the base word rather than a name. It rebuilds the bundled WordNet files first. It also checks that every token of the [dictionary audit](dictionary-audit.md) sample still shows the gloss it was last judged on. `tests/level-definitions.test.mjs`, in the same script, checks the definitions chosen for each Settings level, that every learner definition uses only A1 and A2 words, and that saved definitions are looked up again when the level changes.
 
 Run `npm run audit:dictionary` after changing the dictionary to see which sample glosses changed and the share of bad lookups. Add `-- --write` to record the new glosses in `doc/dictionary-audit-sample.tsv`; the changed rows get `?` in its `verdict after` column, to be judged again by reading each gloss against its sentence (`OK`, or the audit's codes `W`, `P`, `U`, `M`, `E`).
 
