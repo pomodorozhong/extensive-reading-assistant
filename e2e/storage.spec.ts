@@ -86,3 +86,18 @@ test('once the library has moved, a broken IndexedDB shows a message instead of 
   // The app logs why it stopped; that error is expected here.
   expect(consoleErrors.splice(0)).toEqual([expect.stringContaining('could not be opened')])
 })
+
+test('a story saved by a tab still on the version before the move appears after a reload', async ({ page }) => {
+  await page.goto('#/stories')
+  await expect(page.getByRole('link', { name: /My New Friend/ })).toBeVisible()
+  // What the earlier version writes once the library has moved: a list of its own in localStorage.
+  await page.evaluate(`localStorage.setItem('era.v1.stories', JSON.stringify([{
+    id: 'from-old-tab', title: 'Written in an old tab', body: 'A boat left the harbor.', level: 'A2',
+    createdAt: '2026-12-01T00:00:00.000Z', wordMarks: { boat: 'unknown' }, explanations: {},
+  }]))`)
+  await page.reload()
+  await expect(page.getByRole('link', { name: /Written in an old tab/ })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('era.v1.stories'))).toBeNull()
+  await page.reload()
+  await expect(page.getByRole('link', { name: /Written in an old tab/ })).toBeVisible()
+})

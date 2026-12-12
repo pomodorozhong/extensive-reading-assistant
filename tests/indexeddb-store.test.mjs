@@ -5,7 +5,7 @@ import { buildBackup, parseBackup, planImport } from '../src/lib/backup.ts'
 import { LibraryUnavailableError, openIndexedDbStore } from '../src/lib/indexeddb-store.ts'
 import { localStorageStore } from '../src/lib/library-store.ts'
 import {
-  DEFAULT_SETTINGS, loadLibrary, loadStories, loadVocabulary, saveLibrary, setLibraryStore, subscribeSaveErrors,
+  DEFAULT_SETTINGS, loadLibrary, loadStories, loadVocabulary, mergeOldTabSaves, saveLibrary, setLibraryStore, subscribeSaveErrors,
   updateWordExplanation, updateWordMark, upsertStory,
 } from '../src/lib/storage.ts'
 
@@ -65,10 +65,86 @@ test('moves an existing localStorage library into IndexedDB once, then removes t
   assert.equal(values.get('era.v1.vocabulary'), undefined)
   assert.equal(values.get('era.v1.settings'), '{"cefrLevel":"B1"}', 'settings stay in localStorage')
 
-  // A later start reads IndexedDB and ignores anything that reappears in localStorage.
+  // A later start reads IndexedDB, not what reappears in localStorage, until it is merged in.
   values.set('era.v1.stories', JSON.stringify([story('stray', 'Stray.')]))
   await open()
   assert.deepEqual(loadStories(), before.stories)
+})
+
+test('saves from a tab still on the version before the move are merged in on the next start', async () => {
+  await seedLegacy()
+  await open()
+  const before = loadStories()
+  // What such a tab writes after the move: it finds no stories in localStorage, so each save starts
+  // a new list there, with a generated story and a starter it marked a word in.
+  const starter = before.find((item) => item.id === 'starter-a1')
+  values.set('era.v1.stories', JSON.stringify([
+    story('from-old-tab', 'A boat left the harbor.', { wordMarks: { boat: 'unknown' }, explanations: { boat: 'a small ship' } }),
+    { ...starter, wordMarks: { ...starter.wordMarks, puppy: 'known', ball: 'unknown' } },
+  ]))
+  values.set('era.v1.vocabulary', '[]')
+
+  await open()
+  assert.equal(values.get('era.v1.stories') !== undefined, true, 'opening alone does not remove them')
+  await mergeOldTabSaves()
+  const after = loadStories()
+  assert.deepEqual(after.map((item) => item.id), ['newer', 'older', 'from-old-tab', 'starter-a1'], 'new stories go after the reader’s stories, before saved starters, as an import adds them')
+  assert.deepEqual(after.find((item) => item.id === 'starter-a1').wordMarks, { puppy: 'unknown', ball: 'unknown' }, 'a word saved on either side stays saved')
+  assert.equal(after.find((item) => item.id === 'from-old-tab').explanations.boat, 'a small ship')
+  assert.ok(loadVocabulary().some((word) => word.key === 'boat'))
+  assert.equal(values.get('era.v1.stories'), undefined)
+  assert.equal(values.get('era.v1.vocabulary'), undefined)
+
+  await open()
+  assert.deepEqual(loadStories(), after, 'and they are kept after a restart')
+})
+
+test('old-tab saves stay in localStorage when merging them cannot be saved', async () => {
+  await open()
+  values.set('era.v1.stories', JSON.stringify([story('from-old-tab', 'A boat left the harbor.')]))
+  await open()
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function () {
+    throw new DOMException('Quota exceeded', 'QuotaExceededError')
+  }
+  try {
+    await assert.rejects(mergeOldTabSaves(), /Quota/)
+  } finally {
+    IDBObjectStore.prototype.put = put
+  }
+  assert.ok(values.get('era.v1.stories'), 'kept for the next start')
+  await mergeOldTabSaves()
+  assert.deepEqual(loadStories().map((item) => item.id), ['from-old-tab'])
+  assert.equal(values.get('era.v1.stories'), undefined)
+})
+
+test('an old-tab save made while the merge is saved is kept for the next start', async () => {
+  await open()
+  values.set('era.v1.stories', JSON.stringify([story('from-old-tab', 'A boat left the harbor.')]))
+  const store = await open()
+  const later = JSON.stringify([story('from-old-tab', 'A boat left the harbor.', { wordMarks: { boat: 'unknown' } })])
+  const write = store.write
+  store.write = function (next) {
+    // The old tab marks a word while the merge is being saved.
+    values.set('era.v1.stories', later)
+    return write.call(this, next)
+  }
+  try {
+    await mergeOldTabSaves()
+  } finally {
+    store.write = write
+  }
+  assert.equal(values.get('era.v1.stories'), later, 'the newer save is not removed')
+  await mergeOldTabSaves()
+  assert.deepEqual(loadStories().find((item) => item.id === 'from-old-tab').wordMarks, { boat: 'unknown' })
+  assert.equal(values.get('era.v1.stories'), undefined)
+})
+
+test('without the IndexedDB library, merging old-tab saves does nothing', async () => {
+  await upsertStory(story('only', 'A quiet harbor.'))
+  const stored = values.get('era.v1.stories')
+  await mergeOldTabSaves()
+  assert.equal(values.get('era.v1.stories'), stored)
 })
 
 test('a localStorage too full for the marker still finishes the move', async () => {
