@@ -24,6 +24,7 @@
     "pretest:dictionary": "node scripts/build-dictionary.mjs",
     "test:dictionary": "node --test tests/dictionary.test.mjs",
     "test:reading-type": "node --test tests/reading-type.test.mjs",
+    "test:backup": "node --test tests/backup.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

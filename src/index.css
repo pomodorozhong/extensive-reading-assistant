@@ -411,6 +411,11 @@ body {
   max-width: 36rem;
 }
 
+.backup-summary {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .settings-field-label {
   display: block;
 }

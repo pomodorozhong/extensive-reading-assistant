@@ -27,7 +27,7 @@ export type Progress = {
   vocabularyResults: ExamResult[]
 }
 
-const PROGRESS_KEY = 'era.v1.progress'
+export const PROGRESS_KEY = 'era.v1.progress'
 const MAX_VOCABULARY_RESULTS = 30
 
 function empty(): Progress {

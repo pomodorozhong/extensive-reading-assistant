@@ -24,7 +24,7 @@ You need an internet connection to generate a story, but not to read one.
 
 ## Your data stays on your device
 
-There is no account and no server. Your stories, word lists, and settings are saved in your browser only. They don't sync between devices, and clearing your browser data deletes them.
+There is no account and no server. Your stories, word lists, and settings are saved in your browser only. They don't sync between devices, and clearing your browser data deletes them. To keep a copy or move them to another browser, device, or the installed app, use **Export backup** and **Import backup** in Settings; the file never includes your API key.
 
 Your API key is sent only to Google's Gemini API, and only when you generate a story. Use a key made just for this app, and set a spending limit in Google Cloud to be safe. If you'd rather not store the key, turn off **Remember key on this device** in Settings.
 

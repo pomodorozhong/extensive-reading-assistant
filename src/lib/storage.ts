@@ -1,6 +1,8 @@
 import { CEFR_LEVELS, type CefrLevel, type Settings, type Story, type WordMark } from '../types.ts'
+import type { Library } from './backup.ts'
 import { DEBUG_FIXTURES, EXAMPLE_VOCABULARY, isDebugFixture } from './debug-fixtures.ts'
 import { DEFAULT_GENERATION_LEVEL, DEFAULT_MODEL } from './generation-options.ts'
+import { PROGRESS_KEY, loadProgress } from './progress.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
 import { DEFAULT_READING_SIZE, isReadingFont, normalizeReadingSize } from './reading-type.ts'
 import { normalizeWord } from './tokenize.ts'
@@ -291,4 +293,36 @@ export function updateWordExplanation(id: string, key: string, explanation: stri
   }
   saveStoryChanges(next)
   return next
+}
+
+/** The reader's library for a backup: saved stories, Vocabulary with removed-story sources, and exam progress. */
+export function loadLibrary(): Library {
+  const stories = loadStories()
+  return { stories, vocabulary: reconcileVocabulary(readVocabulary(), stories), progress: loadProgress() }
+}
+
+/**
+ * Replace the library with an imported one. If any write fails, such as when storage is full, the
+ * earlier entries are put back, so a failed import changes nothing.
+ */
+export function saveLibrary(library: Library): void {
+  const entries: Array<[string, string]> = [
+    [VOCABULARY_KEY, JSON.stringify(library.vocabulary)],
+    [STORIES_KEY, JSON.stringify(library.stories)],
+    [PROGRESS_KEY, JSON.stringify(library.progress)],
+  ]
+  const previous = entries.map(([key]) => [key, localStorage.getItem(key)] as const)
+  try {
+    for (const [key, value] of entries) localStorage.setItem(key, value)
+  } catch (error) {
+    for (const [key, value] of previous) {
+      try {
+        if (value === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, value)
+      } catch {
+        // Putting back an entry that was there before cannot need more room than it had.
+      }
+    }
+    throw error
+  }
 }
