@@ -17,6 +17,8 @@ type TermInfo = { tags: string[]; first: boolean; afterDeterminer: boolean; befo
 function partOfSpeech(tags: string[]): PartOfSpeech | undefined {
   // A title such as "Mrs." or "Dr." is tagged as part of a person's name but has its own meaning.
   if (tags.includes('Person') && !tags.includes('Honorific')) return 'name'
+  // A month is a noun, which keeps "in May" from the helper verb "may".
+  if (tags.includes('Month')) return 'n'
   if (tags.includes('ProperNoun') || tags.includes('Pronoun')) return undefined
   // The small word of a phrasal verb ("sat down", "looked back") is also tagged a verb, but its
   // meaning is the ordinary one ("being or moving lower"), not the verb's ("drink down entirely").

@@ -48,6 +48,17 @@ const IRREGULAR: Record<string, string> = {
   went: 'go',
 }
 
+// Helper verbs that are also everyday nouns ("a can of soda", "his will", "a must") or a month
+// ("in May"): as nouns in their sentence, the entry to show instead of the grammar meaning. The
+// month is the capitalized entry, since WordNet's lowercase "may" is a shrub.
+const HELPER_NOUNS: Record<string, string> = {
+  can: 'can@n',
+  may: 'May',
+  might: 'might',
+  must: 'must@n',
+  will: 'will@n',
+}
+
 const shardCache = new Map<string, Record<string, string>>()
 const shardPromises = new Map<string, Promise<Record<string, string>>>()
 
@@ -235,7 +246,8 @@ export async function lookupDefinition(
   load: (name: string) => Promise<Record<string, string>> = loadShard,
   { mayBeName = true, partOfSpeech, level }: LookupOptions = {},
 ): Promise<DictionaryResult> {
-  const grammar = grammarGloss(word)
+  const helperNoun = partOfSpeech === 'n' && Object.hasOwn(HELPER_NOUNS, normalize(word)) ? HELPER_NOUNS[normalize(word)] : undefined
+  const grammar = helperNoun ? undefined : grammarGloss(word)
   if (grammar) {
     return { ok: true, text: grammar }
   }
@@ -268,7 +280,10 @@ export async function lookupDefinition(
   const afterSurface = forms.indexOf(normalized) + 1
   const verbKeys = isVerbForm(normalized) ? verbStems(normalized, forms).map((form) => `${form}@v`) : []
   const ordinary = [...forms.slice(0, afterSurface), ...verbKeys, ...forms.slice(afterSurface)]
-  const partKeys = partOfSpeech ? partForms(normalized, forms, partOfSpeech).map((form) => `${form}@${partOfSpeech}`) : []
+  const partKeys = [
+    ...(helperNoun ? [helperNoun] : []),
+    ...(partOfSpeech ? partForms(normalized, forms, partOfSpeech).map((form) => `${form}@${partOfSpeech}`) : []),
+  ]
 
   // A name is tried right after its form, or only once no form has an ordinary entry.
   const keys = mayBeName

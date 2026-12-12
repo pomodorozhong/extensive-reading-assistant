@@ -259,6 +259,20 @@ test('the small word of a phrasal verb keeps its ordinary meaning', async () => 
   }
 })
 
+// "can", "will", "must", and "may" were always the helper verb, even in "a can of soda" and "in May".
+test('a helper verb used as a noun or a month shows the noun', async () => {
+  await assertResolvesIn('She opened a can of soda.', 'can', 'can@n')
+  await assertResolvesIn('He wrote his will before he died.', 'will', 'will@n')
+  await assertResolvesIn('It is a must.', 'must', 'must@n')
+  await assertResolvesIn('The flowers bloom in May.', 'May', 'May')
+  // Also in a story that writes "may" in lowercase too, where WordNet's "may" is a shrub.
+  await assertResolvesIn('You may go. The flowers bloom in May.', 'May', 'May')
+  // As verbs they keep the learner meaning.
+  for (const [text, word] of [['May I come in?', 'May'], ['You can swim.', 'can'], ['I will go.', 'will'], ['You must come.', 'must']]) {
+    assert.deepEqual(await lookUpIn(text, word), { ok: true, text: GRAMMAR_WORDS[word.toLowerCase()] }, `${word} in "${text}"`)
+  }
+})
+
 // WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,
 // means the English one.
 test('the learner list can choose a name\'s entry', async () => {
