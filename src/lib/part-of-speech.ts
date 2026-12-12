@@ -1,14 +1,22 @@
 import nlp from 'compromise'
 import type { Token } from './tokenize.ts'
 
-/** WordNet's parts of speech: noun, verb, adjective, adverb. */
-export type PartOfSpeech = 'n' | 'v' | 'a' | 'r'
+/**
+ * WordNet's parts of speech: noun, verb, adjective, adverb; or `name` for a name in the story,
+ * such as a character's.
+ */
+export type PartOfSpeech = 'n' | 'v' | 'a' | 'r' | 'name'
 
 type Term = { tags: string[]; offset: { start: number; length: number } }
 
+// What the tagger says about one word token, and about the words around it.
+type TermInfo = { tags: string[]; first: boolean; afterDeterminer: boolean; beforeVerb: boolean }
+
 // compromise's tag for a word in its sentence, in the order checked: "had a break" is a noun,
-// "the committee needs to" a verb. Grammar words get no part of speech, and nor do names.
+// "the committee needs to" a verb. Grammar words get no part of speech, and nor do other names.
 function partOfSpeech(tags: string[]): PartOfSpeech | undefined {
+  // A title such as "Mrs." or "Dr." is tagged as part of a person's name but has its own meaning.
+  if (tags.includes('Person') && !tags.includes('Honorific')) return 'name'
   if (tags.includes('ProperNoun') || tags.includes('Pronoun')) return undefined
   if (tags.includes('Verb')) return 'v'
   if (tags.includes('Adjective')) return 'a'
@@ -17,28 +25,75 @@ function partOfSpeech(tags: string[]): PartOfSpeech | undefined {
   return undefined
 }
 
+// The word without a possessive ending, so "Leo’s" counts as "Leo".
+function nameKey(key: string): string {
+  return key.replace(/['’]s$/u, '')
+}
+
+// compromise knows common first names (Sam, Elena) but not all (Max, Leo). A word is also taken
+// as a name when the story only writes it with a capital, at least once in the middle of a
+// sentence, never after "the" or "a", and at least once just before a verb ("Max jumps", "Leo
+// sat"), unless the tagger calls it a place, an organization, or a date.
+function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set<string> {
+  const lowercase = new Set<string>()
+  const evidence = new Map<string, { middle: boolean; beforeVerb: boolean; excluded: boolean }>()
+  terms.forEach((term, index) => {
+    const token = tokens[index]
+    if (token.type !== 'word') return
+    const key = nameKey(token.key)
+    if (token.value === token.value.toLowerCase()) {
+      lowercase.add(key)
+      return
+    }
+    const seen = evidence.get(key) ?? { middle: false, beforeVerb: false, excluded: false }
+    seen.middle ||= !term.first
+    seen.beforeVerb ||= term.beforeVerb
+    seen.excluded ||= term.afterDeterminer || term.tags.some((tag) => ['Place', 'Organization', 'Date'].includes(tag))
+    evidence.set(key, seen)
+  })
+  const names = new Set<string>()
+  evidence.forEach((seen, key) => {
+    if (!lowercase.has(key) && seen.middle && seen.beforeVerb && !seen.excluded) names.add(key)
+  })
+  return names
+}
+
 /**
  * Tag each word token of `text` (as split by `tokenize`) with its part of speech in its sentence,
- * keyed by token index, so a lookup can pick the noun or the verb of a word such as "project".
- * Words compromise leaves untagged, or tags as names, are left out.
+ * keyed by token index, so a lookup can pick the noun or the verb of a word such as "project",
+ * and show a character's name as a name. Words compromise leaves untagged are left out.
  */
 export function tagPartsOfSpeech(text: string, tokens: readonly Token[]): Map<number, PartOfSpeech> {
-  const terms: Term[] = nlp(text)
+  const sentences: Term[][] = nlp(text)
     .json({ offset: true })
-    .flatMap((sentence: { terms: Term[] }) => sentence.terms)
-  const tags = new Map<number, PartOfSpeech>()
+    .map((sentence: { terms: Term[] }) => sentence.terms)
+  const flat = sentences.flatMap((terms) =>
+    terms.map((term, position) => ({
+      ...term,
+      first: position === 0,
+      afterDeterminer: terms[position - 1]?.tags.includes('Determiner') ?? false,
+      beforeVerb: terms[position + 1]?.tags.includes('Verb') ?? false,
+    })),
+  )
+
+  const terms = new Map<number, TermInfo>()
   let offset = 0
   let next = 0
   tokens.forEach((token, index) => {
     const start = offset
     offset += token.value.length
     if (token.type !== 'word') return
-    while (next < terms.length && terms[next].offset.start + terms[next].offset.length <= start) next++
-    const term = terms[next]
-    if (term && term.offset.start <= start) {
-      const pos = partOfSpeech(term.tags)
-      if (pos) tags.set(index, pos)
-    }
+    while (next < flat.length && flat[next].offset.start + flat[next].offset.length <= start) next++
+    const term = flat[next]
+    if (term && term.offset.start <= start) terms.set(index, term)
+  })
+
+  const names = storyNames(tokens, terms)
+  const tags = new Map<number, PartOfSpeech>()
+  terms.forEach((term, index) => {
+    const token = tokens[index]
+    const pos = token.type === 'word' && names.has(nameKey(token.key)) ? 'name' : partOfSpeech(term.tags)
+    if (pos) tags.set(index, pos)
   })
   return tags
 }

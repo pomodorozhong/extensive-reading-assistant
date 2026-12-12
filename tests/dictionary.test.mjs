@@ -229,6 +229,33 @@ test('a part of speech the learner list does not give a word leaves its learner 
   await assertResolves('addressed', 'address@v', { partOfSpeech: 'v' })
 })
 
+// WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,
+// means the English one.
+test('the learner list can choose a name\'s entry', async () => {
+  const result = await lookupDefinition('Manchester', loadBundled)
+  assert.ok(result.ok && /England/.test(result.text), result.text)
+})
+
+// WordNet's entries for these were someone else: Max a drug's street name, Sam a missile, Leo an
+// astrology sign. compromise knows Sam and Elena; Max and Leo are found by how the story uses them.
+test('characters\' names in a story are tagged as names', () => {
+  const story = 'Max is a puppy. I say, "Max, come here!" Max runs to me. Sam and Elena live in Italy. The Internet is big.'
+  const tags = tagged(story)
+  for (const name of ['Max', 'Sam', 'Elena']) assert.equal(tags[name], 'name', name)
+  for (const word of ['Italy', 'Internet']) assert.notEqual(tags[word], 'name', word)
+  assert.equal(tagged('Leo sat alone. "Who is there?" Leo asked.').Leo, 'name')
+  // A title before a name keeps its own meaning.
+  const titled = tagged('When Maya showed Mrs. Chen the note, Dr. Lee smiled.')
+  assert.equal(titled.Chen, 'name')
+  for (const title of ['Mrs', 'Dr']) assert.notEqual(titled[title], 'name', title)
+})
+
+test('a name is shown as a name only when the story never writes it in lowercase', async () => {
+  assert.deepEqual(await lookupDefinition('max', loadBundled, { partOfSpeech: 'name' }), { ok: true, text: 'A name in this story.' })
+  const ordinary = await lookupDefinition('rose', loadBundled, { mayBeName: false, partOfSpeech: 'name' })
+  assert.notEqual(ordinary.text, 'A name in this story.')
+})
+
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {
   assert.deepEqual(dictionaryForms('saw').slice(0, 2), ['see', 'saw'])
   assert.equal(dictionaryForms('met')[0], 'met')
