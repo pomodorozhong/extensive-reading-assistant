@@ -44,7 +44,7 @@ Of about 165,000 definitions, 13,000 use nothing harder than A2 and about 104,00
 
 | Settings level | At the reader's level | Of which simpler | Above, with a note |
 |---|---|---|---|
-| A1 and A2 | 559 (54%) | 189 | 470 |
+| A1 and A2 | 557 (54%) | 187 | 472 |
 | B1 | 755 (73%) | 154 | 274 |
 | B2 | 868 (84%) | 104 | 161 |
 | C1 | 883 (85%) | 99 | 146 |
