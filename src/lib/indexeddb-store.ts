@@ -145,6 +145,8 @@ class IndexedDbStore implements LibraryStore {
   private wordJson!: Map<string, string>
   private readonly db: IDBDatabase
   private readonly channel: BroadcastChannel | null
+  /** Counts the writes that changed the copy in memory, so a reload can tell it read too early. */
+  private writes = 0
 
   constructor(db: IDBDatabase, data: { stories: StoryRecord[]; vocabulary: WordRecord[] }) {
     this.db = db
@@ -175,11 +177,25 @@ class IndexedDbStore implements LibraryStore {
     this.wordJson = new Map(data.vocabulary.map((word) => [word.key, JSON.stringify(word)]))
   }
 
-  private async reload(): Promise<void> {
-    try {
-      this.load(await readAll(this.db))
-    } catch {
-      // Keep the copy in memory; the next save or reload tries again.
+  /**
+   * Read the library again after another tab's save. A write that starts here while the read is
+   * under way is not in what it reads, so loading that would undo the write in memory, and the
+   * next save would undo it in the database too; such a read is thrown away and made again.
+   * After a refused save, `force` loads what is stored, whatever this tab wrote meanwhile.
+   */
+  private async reload(force = false): Promise<void> {
+    for (;;) {
+      const writes = this.writes
+      try {
+        const data = await readAll(this.db)
+        if (force || this.writes === writes) {
+          this.load(data)
+          return
+        }
+      } catch {
+        // Keep the copy in memory; the next save or reload tries again.
+        return
+      }
     }
   }
 
@@ -253,10 +269,11 @@ class IndexedDbStore implements LibraryStore {
     if (next.vocabulary) this.vocabulary = next.vocabulary
     this.storyJson = storyJson
     this.wordJson = wordJson
+    this.writes++
     try {
       await done(tx)
     } catch (error) {
-      await this.reload()
+      await this.reload(true)
       throw error
     }
     this.channel?.postMessage('changed')

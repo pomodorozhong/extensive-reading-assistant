@@ -253,3 +253,22 @@ test('another tab’s save reaches this one', async () => {
   }
   assert.deepEqual(other.readStories().map((item) => item.id), ['shared'])
 })
+
+test('a save made while another tab’s save is being read again is kept', async () => {
+  await upsertStory(story('mine', 'A quiet harbor.'))
+  const store = await open()
+  const other = await openIndexedDbStore()
+  await other.write({ stories: [story('theirs', 'From the other tab.'), ...other.readStories()] })
+  // The reload's read starts first, so it cannot see the word saved just after it.
+  const reloading = store.reload()
+  updateWordMark('mine', 'harbor', 'unknown')
+  await reloading
+  for (let tries = 0; tries < 50 && store.readStories().length < 2; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.equal(loadStories().find((item) => item.id === 'mine').wordMarks.harbor, 'unknown', 'the save stays in memory')
+  assert.deepEqual(loadStories().map((item) => item.id).sort(), ['mine', 'theirs'], 'the other tab’s story arrives')
+  await updateWordExplanation('mine', 'harbor', 'a port')
+  await open()
+  assert.deepEqual(loadStories().find((item) => item.id === 'mine').wordMarks, { harbor: 'unknown' }, 'and in the database')
+})
