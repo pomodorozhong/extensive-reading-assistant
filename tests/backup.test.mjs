@@ -57,9 +57,9 @@ async function seedLibrary() {
   upsertStory(story('kept', 'The harbor was quiet at dawn.', { wordMarks: { harbor: 'unknown', quiet: 'known' } }))
   const saved = loadStories().filter((item) => item.id !== 'gone')
   await saveLibrary({ ...loadLibrary(), stories: saved })
-  updateWordExplanation('kept', 'harbor', 'a place for boats')
+  updateWordExplanation('kept', 'harbor', 'a place for boats', 'B1', 'n')
   updateWordMark('starter-a1', 'puppy', 'unknown')
-  updateWordExplanation('starter-a1', 'puppy', 'a young dog')
+  updateWordExplanation('starter-a1', 'puppy', 'a young dog', 'B1', 'n')
   markStoryRead('kept')
   saveReadingResult(result({ type: 'reading', source: 'stories', storyId: 'kept', createdAt: '2026-11-02T00:00:00.000Z' }))
   saveVocabularyResult(result({ createdAt: '2026-11-03T00:00:00.000Z' }))
@@ -104,7 +104,10 @@ test('a backup never contains the Gemini key, and importing does not change sett
 test('a starter travels as its marks and definitions only, and merges with the bundled text', async () => {
   await seedLibrary()
   const backup = JSON.parse(exported())
-  assert.deepEqual(backup.starters, [{ id: 'starter-a1', wordMarks: { puppy: 'unknown' }, explanations: { puppy: 'a young dog' } }])
+  assert.deepEqual(backup.starters, [{
+    id: 'starter-a1', wordMarks: { puppy: 'unknown' }, explanations: { puppy: 'a young dog' },
+    explanationLevel: 'B1', explanationParts: { puppy: 'n' },
+  }])
   assert.ok(backup.stories.every((item) => !item.id.startsWith('starter-')))
 
   useStorage()
@@ -112,6 +115,31 @@ test('a starter travels as its marks and definitions only, and merges with the b
   const starter = loadStories().find((item) => item.id === 'starter-a1')
   assert.equal(starter.body, STARTER_STORIES.find((item) => item.id === 'starter-a1').body)
   assert.equal(starter.wordMarks.puppy, 'unknown')
+  // The level and part of speech of its definitions come along, so it is not looked up again (#14).
+  assert.equal(starter.explanationLevel, 'B1')
+  assert.deepEqual(starter.explanationParts, { puppy: 'n' })
+})
+
+test('merged definitions keep the story\'s level only when both sides were looked up for it', () => {
+  const merged = (here, there) => {
+    const current = { ...empty, stories: [story('s', 'The mill.', here)] }
+    const backup = parsed(JSON.stringify(buildBackup({ ...empty, stories: [story('s', 'The mill.', there)] }, settings, '')))
+    return planImport(current, backup).library.stories[0]
+  }
+  const here = { explanations: { the: 'x' }, explanationLevel: 'A2', explanationParts: { the: null } }
+  const sameLevel = merged(here, { explanations: { mill: 'a building' }, explanationLevel: 'A1', explanationParts: { mill: 'n' } })
+  assert.equal(sameLevel.explanationLevel, 'A2')
+  assert.deepEqual(sameLevel.explanationParts, { the: null, mill: 'n' })
+  // Definitions from another level leave the story without one, so all are looked up again.
+  assert.equal(merged(here, { explanations: { mill: 'a building' }, explanationLevel: 'C1' }).explanationLevel, undefined)
+  // A story with no definitions of its own takes the backup's level.
+  assert.equal(merged({}, { explanations: { mill: 'a building' }, explanationLevel: 'C1' }).explanationLevel, 'C1')
+  // A wrong value in a hand-edited file is left out.
+  const odd = parsed(JSON.stringify({ ...JSON.parse(exported()), stories: [story('s', 'The mill.', {
+    explanations: { mill: 'a building' }, explanationLevel: 'Z9', explanationParts: { mill: 'verb', the: null },
+  })] }))
+  assert.equal(odd.stories[0].explanationLevel, undefined)
+  assert.deepEqual(odd.stories[0].explanationParts, { the: null })
 })
 
 test('importing into a library with some of the same stories keeps what is here and adds what is missing', async () => {
