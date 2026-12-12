@@ -49,7 +49,9 @@ Of about 165,000 definitions, 13,000 use nothing harder than A2 and about 104,00
 | B2 | 868 (84%) | 104 | 161 |
 | C1 | 883 (85%) | 99 | 146 |
 
-Before this, an A2 reader had a definition at their level for 350 of those words (34%).
+Before this, an A2 reader had a definition at their level for 350 of those words (34%). Four of the words have no entry at any level.
+
+`node scripts/measure-level-coverage.mjs` measures this table (run `node scripts/build-dictionary.mjs` first).
 
 ## Limitations
 
