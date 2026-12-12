@@ -3,7 +3,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 2	starter-a1	46	has	OK	have or possess, either in a concrete or an abstract sense	He has brown fur and big ears.	Form of "have" used with he, she, it, or one thing: owns or holds ("She has a dog"); also used with another verb ("He has gone").	OK
 3	starter-a1	54	big	OK	above average in size or number or quantity or magnitude or extent	He has brown fur and big ears.	above average in size or number or quantity or magnitude or extent	OK
 4	starter-a1	62	a	OK	The indefinite article; one, any, or each.	Max is a little scared.	The indefinite article; one, any, or each.	OK
-5	starter-a1	70	hides	P	the dressed skin of an animal (especially a large animal)	He hides under the chair.	the dressed skin of an animal (especially a large animal)	P
+5	starter-a1	70	hides	P	the dressed skin of an animal (especially a large animal)	He hides under the chair.	prevent from being seen or discovered	OK
 6	starter-a1	94	is	U	have the quality of being	"It is okay, Max," I say.	Form of "be" used with he, she, it, or one thing ("She is a teacher", "It is cold").	OK
 7	starter-a1	98	Max	W	street names for gamma hydroxybutyrate	"It is okay, Max," I say.	street names for gamma hydroxybutyrate	W
 8	starter-a1	112	and	OK	Joins words or ideas together.	He comes to me and licks my hand.	Joins words or ideas together.	OK
@@ -11,7 +11,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 10	starter-a1	140	today	P	the present time or age	Max is very busy today.	the present time or age	P
 11	starter-a1	158	a	OK	The indefinite article; one, any, or each.	He runs with a sock in his mouth.	The indefinite article; one, any, or each.	OK
 12	starter-a1	180	in	OK	Inside or during.	He is very fast! We play in the garden.	Inside or during.	OK
-13	starter-a1	188	sun	OK	the rays of the sun	The sun is warm.	the rays of the sun	OK
+13	starter-a1	188	sun	OK	the rays of the sun	The sun is warm.	the star that is the source of light and heat for the planets in the solar system	OK
 14	starter-a1	206	a	OK	The indefinite article; one, any, or each.	He is a happy puppy.	The indefinite article; one, any, or each.	OK
 15	starter-a1	210	puppy	OK	a young dog	He is a happy puppy.	a young dog	OK
 16	starter-a1	218	tired	OK	depleted of strength or energy	Now, he is tired.	depleted of strength or energy	OK
@@ -20,11 +20,11 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 19	starter-a1	262	he	OK	A male person already mentioned.	When I say, "Max!" he runs to me.	A male person already mentioned.	OK
 20	starter-a1	344	little	OK	limited or below average in number or quantity or magnitude or extent	I love my little puppy.	limited or below average in number or quantity or magnitude or extent	OK
 21	starter-a2	32	teacher	OK	a person whose occupation is teaching	My teacher gave me your email address because we are both learning English.	a person whose occupation is teaching	OK
-22	starter-a2	42	address	P	speak to	My teacher gave me your email address because we are both learning English.	speak to	P
+22	starter-a2	42	address	P	speak to	My teacher gave me your email address because we are both learning English.	the place where a person or organization can be found or communicated with	OK
 23	starter-a2	66	be	U	have the quality of being	I am very happy to be your new pen pal!	To exist, or to have a quality or a name ("Be careful", "I want to be a doctor"); also used with other verbs.	OK
-24	starter-a2	84	old	W	(used especially of persons) having lived for a relatively long time or attained a specific age	I am seventeen years old.	(used especially of persons) having lived for a relatively long time or attained a specific age	W
+24	starter-a2	84	old	W	(used especially of persons) having lived for a relatively long time or attained a specific age	I am seventeen years old.	having lived or existed for a long time; also of a stated age ("ten years old")	OK
 25	starter-a2	154	music	OK	an artistic form of auditory communication incorporating instrumental or vocal tones in a structured and continuous manner	In my free time, I love listening to music and cooking pasta.	an artistic form of auditory communication incorporating instrumental or vocal tones in a structured and continuous manner	OK
-26	starter-a2	168	made	W	engage in	Last weekend, I made a delicious tomato sauce for my family.	engage in	W
+26	starter-a2	168	made	W	engage in	Last weekend, I made a delicious tomato sauce for my family.	create, build, or cook something; also cause something to happen	OK
 27	starter-a2	170	a	OK	The indefinite article; one, any, or each.	Last weekend, I made a delicious tomato sauce for my family.	The indefinite article; one, any, or each.	OK
 28	starter-a2	224	Next	OK	immediately following in time or order	Next summer, I want to visit London with my school.	immediately following in time or order	OK
 29	starter-a2	242	school	OK	an educational institution	Next summer, I want to visit London with my school.	an educational institution	OK
@@ -43,13 +43,13 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 42	starter-b1	36	a	OK	The indefinite article; one, any, or each.	Leo sat alone at a wooden table, finishing his history project.	The indefinite article; one, any, or each.	OK
 43	starter-b1	48	project	P	communicate vividly	Leo sat alone at a wooden table, finishing his history project.	communicate vividly	P
 44	starter-b1	70	froze	OK	stop moving or become immobilized	Leo froze.	stop moving or become immobilized	OK
-45	starter-b1	92	heart	W	the locus of feelings and intuitions	He stood up, his heart beating fast.	the locus of feelings and intuitions	W
+45	starter-b1	92	heart	W	the locus of feelings and intuitions	He stood up, his heart beating fast.	the hollow muscular organ located behind the sternum and between the lungs	OK
 46	starter-b1	102	toward	M	No dictionary entry for this word.	He walked toward the back aisle, where the shadows were deep and cold.	In the direction of.	OK
 47	starter-b1	134	shelf	OK	a support that consists of a horizontal surface for holding objects	Another book slid off the shelf, landing right at his feet.	a support that consists of a horizontal surface for holding objects	OK
 48	starter-b1	148	was	U	have the quality of being	It was an old, dusty diary.	Past form of "be" used with I, he, she, it, or one thing ("It was cold").	OK
 49	starter-b1	182	joke	OK	a humorous anecdote or remark intended to provoke laughter	"Not a joke," a thin, hollow voice replied from the darkness.	a humorous anecdote or remark intended to provoke laughter	OK
 50	starter-b1	216	near	OK	near in time or place or relationship	A faint, glowing mist hovered near the encyclopedias.	near in time or place or relationship	OK
-51	starter-b1	228	want	P	a state of extreme poverty	"What do you want?	a state of extreme poverty	P
+51	starter-b1	228	want	P	a state of extreme poverty	"What do you want?	feel or have a desire for	OK
 52	starter-b1	234	the	OK	The definite article; points to a specific person or thing.	"My story," the ghost sighed.	The definite article; points to a specific person or thing.	OK
 53	starter-b1	248	read	OK	interpret something that is written or printed	Please, read the last page.	interpret something that is written or printed	OK
 54	starter-b1	290	word	OK	a unit of language that native speakers can identify	As the last word left his lips, the mist began to fade.	a unit of language that native speakers can identify	OK
@@ -60,7 +60,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 59	starter-b1	340	sounding	U	appearing to be as specified	"Thank you," the voice whispered, sounding peaceful now.	appearing to be as specified	U
 60	starter-b1	354	silence	OK	the state of being silent (as when no one is speaking)	Leo stood in the silence for a long time.	the state of being silent (as when no one is speaking)	OK
 61	starter-b2	8	a	OK	The indefinite article; one, any, or each.	For years, I carried a cracked, sluggish smartphone that seemed to have a personality of its own.	The indefinite article; one, any, or each.	OK
-62	starter-b2	52	battery	W	group of guns or missile launchers operated together at one place	It was a relic of a different era, its battery fading faster than the sunset.	group of guns or missile launchers operated together at one place	W
+62	starter-b2	52	battery	W	group of guns or missile launchers operated together at one place	It was a relic of a different era, its battery fading faster than the sunset.	a device that produces electricity	OK
 63	starter-b2	68	often	OK	many times at short intervals	My friends often teased me about it.	many times at short intervals	OK
 64	starter-b2	86	watching	OK	the act of observing	"Seriously?" they would ask, watching me struggle to open a simple map app.	the act of observing	OK
 65	starter-b2	88	me	W	a state in New England	"Seriously?" they would ask, watching me struggle to open a simple map app.	The person who is speaking (after a verb or a word like "to").	OK
@@ -76,8 +76,8 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 75	starter-b2	266	the	OK	The definite article; points to a specific person or thing.	I noticed the way light hit the pavement during my morning commute and the cadence of conversations in the coffee shop.	The definite article; points to a specific person or thing.	OK
 76	starter-b2	298	the	OK	The definite article; points to a specific person or thing.	I noticed the way light hit the pavement during my morning commute and the cadence of conversations in the coffee shop.	The definite article; points to a specific person or thing.	OK
 77	starter-b2	332	something	M	No dictionary entry for this word.	Replacing it with a sleek, modern model felt like an upgrade, yet I realized something profound.	A thing, but you do not know or say what.	OK
-78	starter-b2	338	old	OK	(used especially of persons) having lived for a relatively long time or attained a specific age	My old phone had taught me that I was using technology to hide from the present moment.	(used especially of persons) having lived for a relatively long time or attained a specific age	OK
-79	starter-b2	374	miss	W	fail to perceive or to catch with the senses or the mind	I don’t miss the glitches or the slow loading times, but I am grateful for the lesson: we are more than the sum of our digital archives.	fail to perceive or to catch with the senses or the mind	W
+78	starter-b2	338	old	OK	(used especially of persons) having lived for a relatively long time or attained a specific age	My old phone had taught me that I was using technology to hide from the present moment.	having lived or existed for a long time; also of a stated age ("ten years old")	OK
+79	starter-b2	374	miss	W	fail to perceive or to catch with the senses or the mind	I don’t miss the glitches or the slow loading times, but I am grateful for the lesson: we are more than the sum of our digital archives.	feel sad because someone or something is not with you any more; also fail to catch, hit, or see	OK
 80	starter-b2	412	the	OK	The definite article; points to a specific person or thing.	I don’t miss the glitches or the slow loading times, but I am grateful for the lesson: we are more than the sum of our digital archives.	The definite article; points to a specific person or thing.	OK
 81	debug-cefr-a1	0	I	OK	The person who is speaking.	I live in a small town.	The person who is speaking.	OK
 82	debug-cefr-a1	12	There	W	in or at that place	There is a garden near my home.	In or at that place; "there is" and "there are" say that something exists.	OK
@@ -85,7 +85,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 84	debug-cefr-a1	20	near	OK	near in time or place or relationship	There is a garden near my home.	near in time or place or relationship	OK
 85	debug-cefr-a1	32	with	M	No dictionary entry for this word.	I go there with my friend on Saturday.	Together with, or using ("with a friend", "with a pen").	OK
 86	debug-cefr-a1	36	friend	OK	a person you know well and regard with affection and trust	I go there with my friend on Saturday.	a person you know well and regard with affection and trust	OK
-87	debug-cefr-a1	44	take	W	carry out	We take water and some food.	carry out	W
+87	debug-cefr-a1	44	take	W	carry out	We take water and some food.	get hold of something and carry it or bring it with you; also need an amount of time ("It takes an hour")	OK
 88	debug-cefr-a1	48	and	OK	Joins words or ideas together.	We take water and some food.	Joins words or ideas together.	OK
 89	debug-cefr-a1	70	sits	OK	be seated	A cat sits under a tree.	be seated	OK
 90	debug-cefr-a1	80	friend	OK	a person you know well and regard with affection and trust	My friend likes the red flowers.	a person you know well and regard with affection and trust	OK
@@ -101,7 +101,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 100	debug-cefr-a1	152	Then	OK	subsequently or soon afterward (often used as sentence connectors)	Then we walk home.	At that time; also "next" or "after that".	OK
 101	debug-cefr-a2	6	sister	OK	a female person who has the same parents as another person	Last Saturday, my sister and I visited a garden near the station.	a female person who has the same parents as another person	OK
 102	debug-cefr-a2	12	visited	OK	go to see a place, as for entertainment	Last Saturday, my sister and I visited a garden near the station.	go to see a place, as for entertainment	OK
-103	debug-cefr-a2	22	station	W	a facility equipped with special equipment and personnel for a particular purpose	Last Saturday, my sister and I visited a garden near the station.	a facility equipped with special equipment and personnel for a particular purpose	W
+103	debug-cefr-a2	22	station	W	a facility equipped with special equipment and personnel for a particular purpose	Last Saturday, my sister and I visited a garden near the station.	a building where trains or buses stop for people to get on and off	OK
 104	debug-cefr-a2	56	arrived	OK	reach a destination	We arrived early and met a friendly man at the gate.	reach a destination	OK
 105	debug-cefr-a2	68	man	OK	an adult person who is male (as opposed to a woman)	We arrived early and met a friendly man at the gate.	an adult person who is male (as opposed to a woman)	OK
 106	debug-cefr-a2	74	gate	OK	a movable barrier in a fence or wall	We arrived early and met a friendly man at the gate.	a movable barrier in a fence or wall	OK
@@ -112,14 +112,14 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 111	debug-cefr-a2	126	while	P	a period of indeterminate length (usually short) marked by some action or condition	My sister carried a small bucket, while I picked up leaves from the path.	During the time that; also "but", to compare two things.	OK
 112	debug-cefr-a2	144	worked	OK	exert oneself by doing mental or physical work for a purpose or out of necessity	We worked for an hour and then had a break.	exert oneself by doing mental or physical work for a purpose or out of necessity	OK
 113	debug-cefr-a2	152	and	OK	Joins words or ideas together.	We worked for an hour and then had a break.	Joins words or ideas together.	OK
-114	debug-cefr-a2	160	break	P	terminate	We worked for an hour and then had a break.	terminate	P
+114	debug-cefr-a2	160	break	P	terminate	We worked for an hour and then had a break.	become separated into pieces or fragments	P
 115	debug-cefr-a2	180	nearby	OK	close at hand	During lunch, we talked to two people who lived nearby.	close at hand	OK
 116	debug-cefr-a2	194	next	OK	immediately following in time or order	They invited us to come back next weekend.	immediately following in time or order	OK
 117	debug-cefr-a2	196	weekend	OK	a time period usually extending from Friday night through Sunday	They invited us to come back next weekend.	a time period usually extending from Friday night through Sunday	OK
 118	debug-cefr-a2	210	home	OK	where you live at a particular time	We were tired when we got home, but we felt pleased.	where you live at a particular time	OK
-119	debug-cefr-a2	228	new	W	not of long duration	Our town had a new place where we could learn something and make friends.	not of long duration	W
+119	debug-cefr-a2	228	new	W	not of long duration	Our town had a new place where we could learn something and make friends.	not existing before; just made, bought, or met	OK
 120	debug-cefr-a2	240	something	M	No dictionary entry for this word.	Our town had a new place where we could learn something and make friends.	A thing, but you do not know or say what.	OK
-121	debug-cefr-b1	4	local	W	relating to or applicable to or concerned with the administration of a city or town or district rather than a larger area	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	relating to or applicable to or concerned with the administration of a city or town or district rather than a larger area	W
+121	debug-cefr-b1	4	local	W	relating to or applicable to or concerned with the administration of a city or town or district rather than a larger area	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	of or belonging to or characteristic of a particular locality or neighborhood	OK
 122	debug-cefr-b1	8	lost	OK	no longer in your possession or control	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	no longer in your possession or control	OK
 123	debug-cefr-b1	20	thought	OK	judge or regard	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	judge or regard	OK
 124	debug-cefr-b1	24	should	M	No dictionary entry for this word.	When our local garden lost its main volunteer, several neighbours thought we should abandon the project.	Is the right or best thing to do; also "is likely to".	OK
@@ -135,7 +135,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 134	debug-cefr-b1	154	help	OK	give help or assistance	People who were busy during the week could help on Sunday, while others could water the plants in the evening.	give help or assistance	OK
 135	debug-cefr-b1	156	on	OK	Touching a surface, or about a time or topic.	People who were busy during the week could help on Sunday, while others could water the plants in the evening.	Touching a surface, or about a time or topic.	OK
 136	debug-cefr-b1	164	could	W	preserve in a can or tin	People who were busy during the week could help on Sunday, while others could water the plants in the evening.	Was able to; also a polite or possible "can".	OK
-137	debug-cefr-b1	170	plants	P	put or set (seeds, seedlings, or plants) into the ground	People who were busy during the week could help on Sunday, while others could water the plants in the evening.	put or set (seeds, seedlings, or plants) into the ground	P
+137	debug-cefr-b1	170	plants	P	put or set (seeds, seedlings, or plants) into the ground	People who were busy during the week could help on Sunday, while others could water the plants in the evening.	a living thing that grows in the ground, such as a tree, a flower, or grass	OK
 138	debug-cefr-b1	212	We	OK	The speaker and at least one other person.	We also discovered that working together gave us a reason to talk to neighbours we had never met.	The speaker and at least one other person.	OK
 139	debug-cefr-b1	248	The	OK	The definite article; points to a specific person or thing.	The project became more than a place to grow food.	The definite article; points to a specific person or thing.	OK
 140	debug-cefr-b1	278	of	OK	Shows that something belongs to or is part of something else.	It helped us feel part of the community.	Shows that something belongs to or is part of something else.	OK
@@ -181,7 +181,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 180	debug-cefr-c1	290	the	OK	The definite article; points to a specific person or thing.	They can, however, make disagreement productive by ensuring that residents regard the garden as a shared undertaking rather than a service delivered to them.	The definite article; points to a specific person or thing.	OK
 181	debug-cefr-c2	6	of	OK	Shows that something belongs to or is part of something else.	The apparent tranquillity of a communal garden belies the negotiations that sustain it.	Shows that something belongs to or is part of something else.	OK
 182	debug-cefr-c2	26	Every	OK	(used of count nouns) each and all of the members of a group considered singly and without exception	Every allocation of space expresses a tacit judgement about whose needs deserve priority, while the language of collective ownership can obscure an unequal distribution of labour.	All the people or things in a group, one by one.	OK
-183	debug-cefr-c2	76	labour	W	a social class comprising those who do manual labor or work for wages	Every allocation of space expresses a tacit judgement about whose needs deserve priority, while the language of collective ownership can obscure an unequal distribution of labour.	a social class comprising those who do manual labor or work for wages	W
+183	debug-cefr-c2	76	labour	W	a social class comprising those who do manual labor or work for wages	Every allocation of space expresses a tacit judgement about whose needs deserve priority, while the language of collective ownership can obscure an unequal distribution of labour.	productive work (especially physical work done for wages)	OK
 184	debug-cefr-c2	104	agreeable	OK	conforming to your own liking or feelings or nature	To describe the garden as an uncomplicated success is therefore to mistake its agreeable appearance for an absence of tension.	conforming to your own liking or feelings or nature	OK
 185	debug-cefr-c2	116	tension	OK	(psychology) a state of mental or emotional strain or suspense	To describe the garden as an uncomplicated success is therefore to mistake its agreeable appearance for an absence of tension.	(psychology) a state of mental or emotional strain or suspense	OK
 186	debug-cefr-c2	118	Its	U	A thing or animal already mentioned.	Its pleasures are often ephemeral: a conversation interrupted by rain, a brief display of flowers, the satisfaction of finding that an unfamiliar neighbour has quietly repaired a broken gate.	Belonging to a thing or animal already mentioned.	OK

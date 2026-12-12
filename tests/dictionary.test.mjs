@@ -143,6 +143,27 @@ test('grammar glosses are keyed by the lowercase spelling with a straight apostr
   }
 })
 
+// WordNet's first sense for these is rare for a learner: "new" was "not of long duration" and
+// "battery" a group of guns. data/dictionary/learner-senses.json picks the everyday one.
+test('everyday words show their learner meaning, and inflected forms find it too', async () => {
+  for (const [word, meaning] of [
+    ['new', /not existing before/],
+    ['battery', /produces electricity/],
+    ['bank', /financial institution/],
+    ['took', /carry it or bring it/],
+    ['plants', /grows in the ground/],
+    ['station', /trains or buses/],
+  ]) {
+    const result = await lookupDefinition(word, loadBundled, { mayBeName: false })
+    assert.ok(result.ok && meaning.test(result.text), `${word}: ${result.text ?? result.message}`)
+  }
+})
+
+test('a learner meaning leaves a name entry as it is', async () => {
+  await assertResolves('Banks', 'Banks')
+  assert.notEqual(await gloss('Banks'), await gloss('bank'))
+})
+
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {
   assert.deepEqual(dictionaryForms('saw').slice(0, 2), ['see', 'saw'])
   assert.equal(dictionaryForms('met')[0], 'met')
