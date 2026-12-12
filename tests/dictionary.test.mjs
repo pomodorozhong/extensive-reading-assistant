@@ -337,6 +337,13 @@ test('a name that only starts sentences is taken as a name when it starts two be
   assert.notEqual(tagged('Max is a small dog.').Max, 'name')
   assert.notEqual(tagged('Water flows. Water is cold.').Water, 'name')
   assert.notEqual(tagged('Rain fell. Rain kept falling.').Rain, 'name')
+  // Nor do plurals and "-ing" words, which often start sentences without "the".
+  assert.notEqual(tagged('Elephants are very big. Elephants eat grass all day.').Elephants, 'name')
+  assert.notEqual((await lookUpIn('Elephants are very big. Elephants eat grass all day.', 'Elephants')).text, 'A name in this story.')
+  for (const plural of ['Wolves', 'Dolphins', 'Tourists', 'Volunteers', 'Robots']) {
+    assert.notEqual(tagged(`${plural} are here. ${plural} eat food.`)[plural], 'name', plural)
+  }
+  assert.notEqual(tagged('Gardening is relaxing. Gardening takes time.').Gardening, 'name')
 })
 
 test('a name is shown as a name only when the story never writes it in lowercase', async () => {

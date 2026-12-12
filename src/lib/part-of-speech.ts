@@ -61,13 +61,22 @@ const LANGUAGES = new Set([
   'ukrainian', 'vietnamese', 'welsh',
 ])
 
+// A sentence start that may be a name: a singular noun, which seldom starts a sentence without
+// "the" or "a". Plurals ("Elephants eat grass"), uncountable words ("Water flows"), and "-ing"
+// words ("Gardening takes time", which the tagger calls singular) often do; a word the tagger
+// does not call a noun at all ("Volunteers", a verb to it) does not count either.
+function countsAsNameStart(key: string, tags: string[]): boolean {
+  return tags.includes('Noun') && !tags.some((tag) => ['Plural', 'Uncountable', 'Gerund'].includes(tag)) &&
+    !(key.length > 4 && key.endsWith('ing'))
+}
+
 // compromise knows common first names (Sam, Elena) but not all (Max, Leo). A word is also taken
 // as a name when the story only writes it with a capital, never after "the" or "a", and just
 // before a verb ("Max jumps", "Leo sat"), unless the tagger calls it a place, an organization, a
 // date, or a nationality, or it is a language. It must also be in the middle of a sentence at
 // least once, or else start two sentences before a verb ("Max is a dog. Max likes the park."):
-// a singular noun seldom starts a sentence without "the" or "a", but an uncountable one does
-// ("Water flows") and so can an everyday word ("Rain fell"), so those two never count that way.
+// a singular noun seldom starts a sentence without "the" or "a", but an everyday one can ("Rain
+// fell"), so neither A1 words nor the starts countsAsNameStart turns away count that way.
 function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set<string> {
   const lowercase = new Set<string>()
   const evidence = new Map<string, { middle: boolean; beforeVerb: boolean; starts: number; excluded: boolean }>()
@@ -82,7 +91,7 @@ function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set
     const seen = evidence.get(key) ?? { middle: false, beforeVerb: false, starts: 0, excluded: LANGUAGES.has(key) }
     seen.middle ||= !term.first
     seen.beforeVerb ||= term.beforeVerb
-    if (term.first && term.beforeVerb && !term.tags.includes('Uncountable')) seen.starts++
+    if (term.first && term.beforeVerb && countsAsNameStart(key, term.tags)) seen.starts++
     seen.excluded ||= term.afterDeterminer ||
       term.tags.some((tag) => ['Place', 'Organization', 'Date', 'Demonym'].includes(tag))
     evidence.set(key, seen)
