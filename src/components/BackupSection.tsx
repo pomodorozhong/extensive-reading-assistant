@@ -58,7 +58,8 @@ export function BackupSection() {
     link.href = url
     link.download = backupFileName(exportedAt)
     link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    // Revoking at once can cancel the download in Safari, which starts reading the file later.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
     setMessage({ text: 'Backup exported. Keep the file somewhere safe, or import it on your other device.', error: false })
   }
 
