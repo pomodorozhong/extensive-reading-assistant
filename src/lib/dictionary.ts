@@ -1,25 +1,5 @@
 import lemmatize from 'wink-lemmatizer'
-
-const FUNCTION_WORDS: Record<string, string> = {
-  a: 'The indefinite article; one, any, or each.',
-  an: 'The indefinite article, used before a vowel sound.',
-  the: 'The definite article; points to a specific person or thing.',
-  and: 'Joins words or ideas together.',
-  or: 'Shows a choice between two things.',
-  but: 'Shows a contrast or exception.',
-  of: 'Shows that something belongs to or is part of something else.',
-  to: 'Shows direction, purpose, or the person who receives something.',
-  in: 'Inside or during.',
-  on: 'Touching a surface, or about a time or topic.',
-  at: 'A point in space or time.',
-  i: 'The person who is speaking.',
-  you: 'The person being spoken to.',
-  he: 'A male person already mentioned.',
-  she: 'A female person already mentioned.',
-  it: 'A thing or animal already mentioned.',
-  we: 'The speaker and at least one other person.',
-  they: 'People or things already mentioned.',
-}
+import { GRAMMAR_WORDS } from './grammar-words.ts'
 
 const IRREGULAR: Record<string, string> = {
   am: 'be',
@@ -83,8 +63,18 @@ function unique(values: string[]): string[] {
   return [...new Set(values)]
 }
 
+function normalize(word: string): string {
+  return word.toLowerCase().replace(/’/g, "'")
+}
+
+// A grammar word is answered by its own spelling only, before any other form, so "his"
+// never reaches "hi" and "its" never reaches "it".
+function grammarGloss(word: string): string | undefined {
+  return Object.hasOwn(GRAMMAR_WORDS, normalize(word)) ? GRAMMAR_WORDS[normalize(word)] : undefined
+}
+
 export function dictionaryForms(word: string): string[] {
-  const normalized = word.toLowerCase().replace(/’/g, "'")
+  const normalized = normalize(word)
   const forms: string[] = []
 
   if (IRREGULAR[normalized]) {
@@ -181,13 +171,12 @@ export async function lookupDefinition(
   load: (name: string) => Promise<Record<string, string>> = loadShard,
   { mayBeName = true }: LookupOptions = {},
 ): Promise<DictionaryResult> {
-  const forms = dictionaryForms(word)
-
-  for (const form of forms) {
-    if (FUNCTION_WORDS[form]) {
-      return { ok: true, text: FUNCTION_WORDS[form] }
-    }
+  const grammar = grammarGloss(word)
+  if (grammar) {
+    return { ok: true, text: grammar }
   }
+
+  const forms = dictionaryForms(word)
 
   // Start every shard the forms need at once, then read them in form order so the
   // first form with an entry still wins.
@@ -238,9 +227,8 @@ function whenIdle(): Promise<void> {
 export function preloadShards(words: Iterable<string>): () => void {
   const names = new Set<string>()
   for (const word of words) {
-    const forms = dictionaryForms(word)
-    if (!forms.some((form) => FUNCTION_WORDS[form])) {
-      forms.forEach((form) => names.add(shardName(form)))
+    if (!grammarGloss(word)) {
+      dictionaryForms(word).forEach((form) => names.add(shardName(form)))
     }
   }
 

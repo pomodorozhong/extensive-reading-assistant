@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { dictionaryForms, lookupDefinition } from '../src/lib/dictionary.ts'
+import { GRAMMAR_WORDS } from '../src/lib/grammar-words.ts'
 
 // The npm script rebuilds these shards from the bundled WordNet data before the tests run.
 const shards = new Map()
@@ -119,6 +121,28 @@ test('a word whose best sense is a name keeps its ordinary sense too', async () 
   assert.notEqual(await gloss('august'), await gloss('August'))
 })
 
+// WordNet's fallbacks sent these to unrelated entries: "his" to "hi", "me" to Maine, "can" to
+// preserving food in a can, "its" to "it".
+test('grammar words show their learner gloss before any other form', async () => {
+  for (const word of ['his', 'its', 'me', 'us', 'can', 'could', 'will', 'may', 'who', 'is', 'been']) {
+    assert.deepEqual(await lookupDefinition(word, loadBundled), { ok: true, text: GRAMMAR_WORDS[word] }, word)
+  }
+})
+
+test('grammar words with no WordNet entry are found, whatever their case or apostrophe', async () => {
+  const noShards = () => Promise.reject(new Error('no shard should be loaded'))
+  for (const [word, key] of [['my', 'my'], ['That', 'that'], ['for', 'for'], ['Who’s', "who's"], ['isn’t', "isn't"], ["Don't", "don't"]]) {
+    assert.deepEqual(await lookupDefinition(word, noShards), { ok: true, text: GRAMMAR_WORDS[key] }, word)
+  }
+})
+
+test('grammar glosses are keyed by the lowercase spelling with a straight apostrophe', () => {
+  for (const [key, gloss] of Object.entries(GRAMMAR_WORDS)) {
+    assert.match(key, /^[a-z]+(?:'[a-z]+)?$/, key)
+    assert.match(gloss, /^[A-Z"].*[.!?]\)?$/, key)
+  }
+})
+
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {
   assert.deepEqual(dictionaryForms('saw').slice(0, 2), ['see', 'saw'])
   assert.equal(dictionaryForms('met')[0], 'met')
@@ -155,4 +179,11 @@ test('a failed shard before any entry is found reports the error', async () => {
   const load = (name) =>
     name === 'g' ? Promise.reject(new Error('offline')) : Promise.resolve({ went: 'wrong entry' })
   assert.deepEqual(await lookupDefinition('went', load), { ok: false, message: 'offline' })
+})
+
+// The dictionary audit's reviewed sample (#59): every token must still show the gloss its
+// verdict was given for, so a change to the dictionary is judged before it lands.
+test('the audit sample shows the glosses its verdicts were given for', () => {
+  const script = new URL('../scripts/audit-dictionary.mjs', import.meta.url).pathname
+  assert.doesNotThrow(() => execFileSync(process.execPath, [script, '--check'], { stdio: 'pipe' }))
 })
