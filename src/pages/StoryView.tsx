@@ -23,6 +23,7 @@ import { StoryChips } from '../components/StoryChips'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
 import { lookupDefinition, preloadShards } from '../lib/dictionary'
+import { tagPartsOfSpeech, type PartOfSpeech } from '../lib/part-of-speech'
 import { loadProgress } from '../lib/progress'
 import {
   READING_FONTS,
@@ -89,6 +90,8 @@ function StoryReader({ id }: { id: string | undefined }) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const tokens = useMemo(() => tokenize(story?.body ?? ''), [story?.body])
+  // Tagged on the first lookup rather than on render, since tagging a long story takes a moment.
+  const partsOfSpeech = useRef<{ body: string; tags: Map<number, PartOfSpeech> } | null>(null)
   const activeToken = activeIndex === null ? undefined : tokens[activeIndex]
   const activeKey = activeToken?.type === 'word' ? activeToken.key : undefined
   const explanation = activeKey ? story?.explanations[activeKey] : undefined
@@ -190,7 +193,17 @@ function StoryReader({ id }: { id: string | undefined }) {
     )
   }
 
-  async function lookupWord(key: string, currentStory: Story, showSpinnerNow = false) {
+  // A word's part of speech where the reader tapped it, which picks the noun or the verb of a
+  // word such as "project". Explanations are kept per word, so the first tapped use decides.
+  function partOfSpeechAt(index: number): PartOfSpeech | undefined {
+    const body = storyRef.current?.body ?? ''
+    if (partsOfSpeech.current?.body !== body) {
+      partsOfSpeech.current = { body, tags: tagPartsOfSpeech(body, tokenize(body)) }
+    }
+    return partsOfSpeech.current.tags.get(index)
+  }
+
+  async function lookupWord(key: string, index: number, currentStory: Story, showSpinnerNow = false) {
     if (currentStory.explanations[key] || pendingLookups.current.has(key)) {
       return
     }
@@ -206,7 +219,10 @@ function StoryReader({ id }: { id: string | undefined }) {
       return next
     })
 
-    const result = await lookupDefinition(key, undefined, { mayBeName: !lowercaseKeys.has(key) })
+    const result = await lookupDefinition(key, undefined, {
+      mayBeName: !lowercaseKeys.has(key),
+      partOfSpeech: partOfSpeechAt(index),
+    })
 
     window.clearTimeout(spinnerTimer)
     pendingLookups.current.delete(key)
@@ -246,7 +262,7 @@ function StoryReader({ id }: { id: string | undefined }) {
     const latest = storyRef.current
     if (!latest) return
     setActiveIndex(index)
-    void lookupWord(key, latest)
+    void lookupWord(key, index, latest)
   }
 
   function closeMeaning() {
@@ -279,7 +295,7 @@ function StoryReader({ id }: { id: string | undefined }) {
     } else {
       setMark(key, 'unknown')
       // Look the meaning up now, so it is ready in Review mode.
-      if (storyRef.current) void lookupWord(key, storyRef.current)
+      if (storyRef.current) void lookupWord(key, index, storyRef.current)
     }
   }
 
@@ -318,7 +334,7 @@ function StoryReader({ id }: { id: string | undefined }) {
         className="gloss-action"
         onClick={() => {
           const latest = storyRef.current
-          if (latest) void lookupWord(key, latest, true)
+          if (latest && activeIndex !== null) void lookupWord(key, activeIndex, latest, true)
         }}
       >
         Retry

@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { dictionaryForms, lookupDefinition } from '../src/lib/dictionary.ts'
 import { GRAMMAR_WORDS } from '../src/lib/grammar-words.ts'
+import { tagPartsOfSpeech } from '../src/lib/part-of-speech.ts'
+import { tokenize } from '../src/lib/tokenize.ts'
 
 // The npm script rebuilds these shards from the bundled WordNet data before the tests run.
 const shards = new Map()
@@ -187,6 +189,44 @@ test('-ed words and -ing adjectives show their verb unless the CEFR lists give t
   for (const word of ['tired', 'interesting', 'building', 'funding', 'watching', 'rose', 'wound']) {
     await assertResolves(word, word)
   }
+})
+
+// The part of speech of each tapped word in its sentence, keyed by token index.
+function tagged(text) {
+  const tokens = tokenize(text)
+  const tags = tagPartsOfSpeech(text, tokens)
+  return Object.fromEntries(tokens.flatMap((token, index) => (tags.has(index) ? [[token.value, tags.get(index)]] : [])))
+}
+
+test('words are tagged with their part of speech in the sentence', () => {
+  assert.deepEqual(tagged('We worked for an hour and then had a break.'), { worked: 'v', hour: 'n', then: 'r', had: 'v', break: 'n' })
+  assert.equal(tagged('Leo sat alone, finishing his history project.').project, 'n')
+  assert.equal(tagged('The committee therefore needs to examine it.').needs, 'v')
+  assert.equal(tagged('I am tired.').tired, 'a')
+})
+
+// Without the sentence, "project" is "communicate vividly" and "break" "become separated into
+// pieces", and "needs" reached an adverb.
+test('a part of speech from the sentence picks the meaning', async () => {
+  for (const [word, partOfSpeech, key] of [
+    ['project', 'n', 'project@n'],
+    ['break', 'n', 'break@n'],
+    ['needs', 'v', 'need@v'],
+    ['leaves', 'n', 'leaf@n'],
+    ['hides', 'v', 'hide@v'],
+  ]) {
+    await assertResolves(word, key, { mayBeName: false, partOfSpeech })
+  }
+  // The noun "meeting" is not "meet", and "tired" keeps its adjective.
+  await assertResolves('meeting', 'meeting', { partOfSpeech: 'n' })
+  await assertResolves('tired', 'tired', { partOfSpeech: 'a' })
+})
+
+// The tagger reads "your email address" as a verb and "seventeen years old" as a noun.
+test('a part of speech the learner list does not give a word leaves its learner meaning', async () => {
+  await assertResolves('address', 'address', { partOfSpeech: 'v' })
+  await assertResolves('old', 'old', { partOfSpeech: 'n' })
+  await assertResolves('addressed', 'address@v', { partOfSpeech: 'v' })
 })
 
 test('existing candidates keep their order ahead of lemmatizer candidates', () => {

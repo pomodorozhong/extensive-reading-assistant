@@ -1,5 +1,6 @@
 import lemmatize from 'wink-lemmatizer'
 import { GRAMMAR_WORDS } from './grammar-words.ts'
+import type { PartOfSpeech } from './part-of-speech.ts'
 
 const IRREGULAR: Record<string, string> = {
   am: 'be',
@@ -93,6 +94,22 @@ function verbStems(normalized: string, forms: string[]): string[] {
   return unique([`${stem}e`, ...forms])
 }
 
+// The forms to try for a part of speech from the sentence: the word and its lemma as that part
+// of speech, so the noun "leaves" is "leaf" and the noun "meeting" is not "meet".
+function partForms(normalized: string, forms: string[], partOfSpeech: PartOfSpeech): string[] {
+  const base = normalized.endsWith("'s") ? normalized.slice(0, -2) : normalized
+  switch (partOfSpeech) {
+    case 'v':
+      return unique([IRREGULAR[normalized], normalized, lemmatize.verb(base), ...verbStems(normalized, forms)].filter(Boolean))
+    case 'n':
+      return unique([normalized, base, lemmatize.noun(base)])
+    case 'a':
+      return unique([normalized, lemmatize.adjective(base)])
+    case 'r':
+      return [normalized]
+  }
+}
+
 export function dictionaryForms(word: string): string[] {
   const normalized = normalize(word)
   const forms: string[] = []
@@ -184,12 +201,15 @@ export type LookupOptions = {
   // False when the reader met the word in lowercase, so it is not a name: every form's
   // ordinary entry then comes before any name ("banks" finds "bank", not Banks).
   mayBeName?: boolean
+  // The word's part of speech in its sentence, when known: each form's meaning as that part of
+  // speech ("project@n") then comes first.
+  partOfSpeech?: PartOfSpeech
 }
 
 export async function lookupDefinition(
   word: string,
   load: (name: string) => Promise<Record<string, string>> = loadShard,
-  { mayBeName = true }: LookupOptions = {},
+  { mayBeName = true, partOfSpeech }: LookupOptions = {},
 ): Promise<DictionaryResult> {
   const grammar = grammarGloss(word)
   if (grammar) {
@@ -218,17 +238,22 @@ export async function lookupDefinition(
   const afterSurface = forms.indexOf(normalized) + 1
   const verbKeys = isVerbForm(normalized) ? verbStems(normalized, forms).map((form) => `${form}@v`) : []
   const ordinary = [...forms.slice(0, afterSurface), ...verbKeys, ...forms.slice(afterSurface)]
+  const partKeys = partOfSpeech ? partForms(normalized, forms, partOfSpeech).map((form) => `${form}@${partOfSpeech}`) : []
 
   // A name is tried right after its form, or only once no form has an ordinary entry.
   const keys = mayBeName
-    ? ordinary.flatMap((form) => (form.endsWith('@v') ? [form] : [nameKey(form), form]))
-    : [...ordinary, ...forms.map(nameKey)]
+    ? [...partKeys, ...ordinary.flatMap((form) => (form.includes('@') ? [form] : [nameKey(form), form]))]
+    : [...partKeys, ...ordinary, ...forms.map(nameKey)]
 
   try {
-    for (const key of keys) {
+    for (const [index, key] of keys.entries()) {
       const shard = await shards.get(shardName(key.toLowerCase()))!
       const gloss = shard[key]
-      if (gloss) {
+      // A word in the learner list takes a part of speech from the sentence only when the list
+      // gives it one ("break@" is "vn"), so a tagger mistake cannot undo a learner meaning.
+      const [form] = key.split('@')
+      const learnerParts = shard[`${form}@`]
+      if (gloss && !(index < partKeys.length && learnerParts && !learnerParts.includes(partOfSpeech!))) {
         return { ok: true, text: gloss }
       }
     }
