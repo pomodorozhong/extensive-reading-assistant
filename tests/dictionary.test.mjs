@@ -229,6 +229,36 @@ test('a part of speech the learner list does not give a word leaves its learner 
   await assertResolves('addressed', 'address@v', { partOfSpeech: 'v' })
 })
 
+// Looks `word` up at its first use in `text`, as Story View does when the reader taps it.
+async function lookUpIn(text, word) {
+  const tokens = tokenize(text)
+  const index = tokens.findIndex((token) => token.value === word)
+  assert.ok(index >= 0, `"${word}" is in "${text}"`)
+  const lowercase = tokens.some((token) => token.type === 'word' && token.key === tokens[index].key && token.value === token.value.toLowerCase())
+  return lookupDefinition(tokens[index].key, loadBundled, { mayBeName: !lowercase, partOfSpeech: tagPartsOfSpeech(text, tokens).get(index) })
+}
+
+async function assertResolvesIn(text, word, key) {
+  const expected = await gloss(key)
+  assert.ok(expected, `no bundled entry for ${key}`)
+  assert.deepEqual(await lookUpIn(text, word), { ok: true, text: expected }, `${word} in "${text}"`)
+}
+
+// The tagger calls the small word of a phrasal verb a verb too, which gave "sat down" the verb
+// "drink down entirely", "looked back" "be behind", and "stood up" and "gave up" "raise".
+test('the small word of a phrasal verb keeps its ordinary meaning', async () => {
+  for (const [text, word] of [
+    ['We sat down.', 'down'],
+    ['She looked back at the house.', 'back'],
+    ['He stood up.', 'up'],
+    ['She gave up.', 'up'],
+    ['He turned off the light.', 'off'],
+  ]) {
+    assert.equal(tagged(text)[word], undefined, `${word} in "${text}" is not tagged a verb`)
+    await assertResolvesIn(text, word, word)
+  }
+})
+
 // WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,
 // means the English one.
 test('the learner list can choose a name\'s entry', async () => {

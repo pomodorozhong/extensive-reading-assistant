@@ -18,6 +18,9 @@ function partOfSpeech(tags: string[]): PartOfSpeech | undefined {
   // A title such as "Mrs." or "Dr." is tagged as part of a person's name but has its own meaning.
   if (tags.includes('Person') && !tags.includes('Honorific')) return 'name'
   if (tags.includes('ProperNoun') || tags.includes('Pronoun')) return undefined
+  // The small word of a phrasal verb ("sat down", "looked back") is also tagged a verb, but its
+  // meaning is the ordinary one ("being or moving lower"), not the verb's ("drink down entirely").
+  if (tags.includes('Particle')) return undefined
   if (tags.includes('Verb')) return 'v'
   if (tags.includes('Adjective')) return 'a'
   if (tags.includes('Adverb')) return 'r'
