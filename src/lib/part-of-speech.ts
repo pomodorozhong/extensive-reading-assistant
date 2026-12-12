@@ -54,11 +54,17 @@ function nameKey(key: string): string {
 // and before a verb as it does a name ("I think English is hard"). The tagger marks some of them
 // (Demonym), but not English, and not the others every time.
 const LANGUAGES = new Set([
-  'african', 'american', 'arabic', 'asian', 'australian', 'brazilian', 'british', 'canadian', 'chinese',
-  'dutch', 'egyptian', 'english', 'european', 'filipino', 'french', 'german', 'greek', 'hebrew', 'hindi',
-  'indian', 'indonesian', 'irish', 'italian', 'japanese', 'korean', 'latin', 'malay', 'mexican', 'persian',
-  'polish', 'portuguese', 'russian', 'scottish', 'spanish', 'swedish', 'swiss', 'thai', 'turkish',
-  'ukrainian', 'vietnamese', 'welsh',
+  'african', 'afrikaans', 'american', 'amharic', 'arabic', 'asian', 'australian', 'bengali',
+  'brazilian', 'british', 'bulgarian', 'burmese', 'canadian', 'cantonese', 'catalan', 'chinese',
+  'croatian', 'czech', 'danish', 'dutch', 'egyptian', 'english', 'esperanto', 'estonian',
+  'european', 'filipino', 'finnish', 'french', 'german', 'greek', 'gujarati', 'hausa', 'hawaiian',
+  'hebrew', 'hindi', 'hungarian', 'icelandic', 'igbo', 'indian', 'indonesian', 'irish', 'italian',
+  'japanese', 'javanese', 'kannada', 'khmer', 'korean', 'kurdish', 'lao', 'latin', 'latvian',
+  'lithuanian', 'malay', 'malayalam', 'mandarin', 'maori', 'marathi', 'mexican', 'mongolian',
+  'nepali', 'norwegian', 'pashto', 'persian', 'polish', 'portuguese', 'punjabi', 'romanian',
+  'russian', 'sanskrit', 'scottish', 'serbian', 'sinhala', 'slovak', 'somali', 'spanish',
+  'swahili', 'swedish', 'swiss', 'tagalog', 'tamil', 'telugu', 'thai', 'tibetan', 'turkish',
+  'ukrainian', 'urdu', 'vietnamese', 'welsh', 'xhosa', 'yoruba', 'zulu',
 ])
 
 // A sentence start that may be a name: a singular noun, which seldom starts a sentence without

@@ -321,6 +321,8 @@ test('languages and nationalities are not taken as names', async () => {
     ['I think English is hard.', 'English'],
     ['My friend speaks French well.', 'French'],
     ['I like it. Today Spanish is easy.', 'Spanish'],
+    ['She learned Mandarin. Then Mandarin got easier.', 'Mandarin'],
+    ['He speaks Tagalog and Swahili at home.', 'Swahili'],
   ]) {
     assert.notEqual(tagged(text)[word], 'name', `${word} in "${text}"`)
     assert.notEqual((await lookUpIn(text, word)).text, 'A name in this story.', `${word} in "${text}"`)
