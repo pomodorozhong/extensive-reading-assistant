@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
+import { IDBDatabase, IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { buildBackup, parseBackup, planImport } from '../src/lib/backup.ts'
 import { LibraryUnavailableError, openIndexedDbStore } from '../src/lib/indexeddb-store.ts'
 import { localStorageStore } from '../src/lib/library-store.ts'
@@ -69,6 +69,42 @@ test('moves an existing localStorage library into IndexedDB once, then removes t
   values.set('era.v1.stories', JSON.stringify([story('stray', 'Stray.')]))
   await open()
   assert.deepEqual(loadStories(), before.stories)
+})
+
+test('a localStorage too full for the marker still finishes the move', async () => {
+  const before = await seedLegacy()
+  // Full: any write that would store more than is stored now is refused, as a browser at its quota does.
+  const size = () => [...values].reduce((total, [key, value]) => total + key.length + value.length, 0)
+  const full = size()
+  const setItem = localStorage.setItem
+  localStorage.setItem = (key, value) => {
+    if (size() - (values.get(key)?.length ?? 0) + String(value).length + key.length > full) {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError')
+    }
+    setItem(key, value)
+  }
+  await open()
+  assert.equal(values.get('era.v1.stories'), undefined)
+  assert.equal(values.get('era.v1.vocabulary'), undefined)
+  assert.equal(values.get('era.v1.library-in-indexeddb'), 'yes')
+  assert.deepEqual(loadStories(), before.stories)
+})
+
+test('a library moved without its marker has the old entries cleared and the marker set on the next start', async () => {
+  const before = await seedLegacy()
+  const legacy = { stories: values.get('era.v1.stories'), vocabulary: values.get('era.v1.vocabulary') }
+  await open()
+  // As an earlier version left it when localStorage was too full for the marker.
+  values.delete('era.v1.library-in-indexeddb')
+  values.set('era.v1.stories', legacy.stories)
+  values.set('era.v1.vocabulary', legacy.vocabulary)
+  await updateWordMark('newer', 'sat', 'unknown')
+  await open()
+  assert.equal(values.get('era.v1.stories'), undefined)
+  assert.equal(values.get('era.v1.vocabulary'), undefined)
+  assert.equal(values.get('era.v1.library-in-indexeddb'), 'yes')
+  assert.equal(loadStories().find((item) => item.id === 'newer').wordMarks.sat, 'unknown', 'the stale copy is not read')
+  assert.equal(loadStories().length, before.stories.length)
 })
 
 test('a new reader starts with an empty library in IndexedDB', async () => {
@@ -216,4 +252,68 @@ test('another tab’s save reaches this one', async () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   assert.deepEqual(other.readStories().map((item) => item.id), ['shared'])
+})
+
+test('a save made while another tab’s save is being read again is kept', async () => {
+  await upsertStory(story('mine', 'A quiet harbor.'))
+  const store = await open()
+  const other = await openIndexedDbStore()
+  await other.write({ stories: [story('theirs', 'From the other tab.'), ...other.readStories()] })
+  // The reload's read starts first, so it cannot see the word saved just after it.
+  const reloading = store.reload()
+  updateWordMark('mine', 'harbor', 'unknown')
+  await reloading
+  for (let tries = 0; tries < 50 && store.readStories().length < 2; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.equal(loadStories().find((item) => item.id === 'mine').wordMarks.harbor, 'unknown', 'the save stays in memory')
+  assert.deepEqual(loadStories().map((item) => item.id).sort(), ['mine', 'theirs'], 'the other tab’s story arrives')
+  await updateWordExplanation('mine', 'harbor', 'a port')
+  await open()
+  assert.deepEqual(loadStories().find((item) => item.id === 'mine').wordMarks, { harbor: 'unknown' }, 'and in the database')
+})
+
+test('a save made while a refused save is being undone is kept', async () => {
+  await upsertStory(story('mine', 'A quiet harbor.'))
+  const store = await open()
+  const errors = []
+  const unsubscribe = subscribeSaveErrors((error) => errors.push(error))
+  // The first save fails when it commits, as a full disk makes it; the reload that undoes it then
+  // runs while the reader saves another word.
+  const transaction = IDBDatabase.prototype.transaction
+  let fail = true
+  IDBDatabase.prototype.transaction = function (...args) {
+    const tx = transaction.apply(this, args)
+    if (fail && args[1] === 'readwrite') {
+      fail = false
+      queueMicrotask(() => tx.abort())
+    }
+    return tx
+  }
+  const reload = store.reload
+  let tapped = false
+  store.reload = function (...args) {
+    const reading = reload.apply(this, args)
+    if (!tapped) {
+      tapped = true
+      updateWordMark('mine', 'quiet', 'unknown')
+    }
+    return reading
+  }
+  try {
+    updateWordMark('mine', 'harbor', 'unknown')
+    for (let tries = 0; tries < 50 && !(errors.length && loadStories()[0].wordMarks.quiet); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  } finally {
+    IDBDatabase.prototype.transaction = transaction
+    store.reload = reload
+    unsubscribe()
+  }
+  assert.equal(errors.length, 1, 'the refused save is reported')
+  // The later save was made from the copy in memory, so it also stores the refused word.
+  const marks = loadStories()[0].wordMarks
+  assert.equal(marks.quiet, 'unknown', 'the later save stays')
+  await open()
+  assert.deepEqual(loadStories()[0].wordMarks, marks, 'and what is in memory is what is stored')
 })

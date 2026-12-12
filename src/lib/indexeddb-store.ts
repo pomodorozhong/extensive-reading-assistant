@@ -114,9 +114,11 @@ async function migrate(db: IDBDatabase): Promise<void> {
   await done(tx)
 
   try {
-    localStorage.setItem(MOVED_KEY, 'yes')
+    // The old entries go first: a localStorage too full for the marker has room once they are gone,
+    // and a marker left unwritten would keep them, and keep it full, on every start.
     localStorage.removeItem(STORIES_KEY)
     localStorage.removeItem(VOCABULARY_KEY)
+    localStorage.setItem(MOVED_KEY, 'yes')
   } catch {
     // Without the marker, a later failure to open falls back to localStorage; the next start sets it.
   }
@@ -143,6 +145,8 @@ class IndexedDbStore implements LibraryStore {
   private wordJson!: Map<string, string>
   private readonly db: IDBDatabase
   private readonly channel: BroadcastChannel | null
+  /** Counts the writes that changed the copy in memory, so a reload can tell it read too early. */
+  private writes = 0
 
   constructor(db: IDBDatabase, data: { stories: StoryRecord[]; vocabulary: WordRecord[] }) {
     this.db = db
@@ -173,11 +177,25 @@ class IndexedDbStore implements LibraryStore {
     this.wordJson = new Map(data.vocabulary.map((word) => [word.key, JSON.stringify(word)]))
   }
 
+  /**
+   * Read the library again, after another tab's save or this tab's refused one. A write that
+   * starts here while the read is under way is not in what it reads, so loading that would undo
+   * the write in memory, and the next save would undo it in the database too; such a read is
+   * thrown away and made again, and the new read, queued after that write, includes it.
+   */
   private async reload(): Promise<void> {
-    try {
-      this.load(await readAll(this.db))
-    } catch {
-      // Keep the copy in memory; the next save or reload tries again.
+    for (;;) {
+      const writes = this.writes
+      try {
+        const data = await readAll(this.db)
+        if (this.writes === writes) {
+          this.load(data)
+          return
+        }
+      } catch {
+        // Keep the copy in memory; the next save or reload tries again.
+        return
+      }
     }
   }
 
@@ -251,6 +269,7 @@ class IndexedDbStore implements LibraryStore {
     if (next.vocabulary) this.vocabulary = next.vocabulary
     this.storyJson = storyJson
     this.wordJson = wordJson
+    this.writes++
     try {
       await done(tx)
     } catch (error) {
