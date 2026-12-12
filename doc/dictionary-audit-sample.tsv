@@ -57,14 +57,14 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 56	starter-b1	306	fade	OK	become less clearly visible or distinguishable	As the last word left his lips, the mist began to fade.	become less clearly visible or distinguishable	OK
 57	starter-b1	308	The	OK	The definite article; points to a specific person or thing.	The library felt warmer, and the heavy, tense atmosphere vanished instantly.	The definite article; points to a specific person or thing.	OK
 58	starter-b1	332	you	OK	The person being spoken to.	"Thank you," the voice whispered, sounding peaceful now.	The person or people being spoken to.	OK
-59	starter-b1	340	sounding	U	appearing to be as specified	"Thank you," the voice whispered, sounding peaceful now.	appearing to be as specified	U
+59	starter-b1	340	sounding	U	appearing to be as specified	"Thank you," the voice whispered, sounding peaceful now.	appear in a certain way	OK
 60	starter-b1	354	silence	OK	the state of being silent (as when no one is speaking)	Leo stood in the silence for a long time.	the state of being silent (as when no one is speaking)	OK
 61	starter-b2	8	a	OK	The indefinite article; one, any, or each.	For years, I carried a cracked, sluggish smartphone that seemed to have a personality of its own.	The indefinite article; one, any, or each.	OK
 62	starter-b2	52	battery	W	group of guns or missile launchers operated together at one place	It was a relic of a different era, its battery fading faster than the sunset.	a device that produces electricity	OK
 63	starter-b2	68	often	OK	many times at short intervals	My friends often teased me about it.	many times at short intervals	OK
 64	starter-b2	86	watching	OK	the act of observing	"Seriously?" they would ask, watching me struggle to open a simple map app.	the act of observing	OK
 65	starter-b2	88	me	W	a state in New England	"Seriously?" they would ask, watching me struggle to open a simple map app.	The person who is speaking (after a verb or a word like "to").	OK
-66	starter-b2	122	laughed	OK	the sound of laughing	I always laughed it off, but deep down, I was stubborn.	the sound of laughing	OK
+66	starter-b2	122	laughed	OK	the sound of laughing	I always laughed it off, but deep down, I was stubborn.	produce laughter	OK
 67	starter-b2	130	deep	E	relatively deep or strong	I always laughed it off, but deep down, I was stubborn.	relatively deep or strong	E
 68	starter-b2	138	stubborn	OK	tenaciously unwilling or marked by tenacious unwillingness to yield	I always laughed it off, but deep down, I was stubborn.	tenaciously unwilling or marked by tenacious unwillingness to yield	OK
 69	starter-b2	146	that	M	No dictionary entry for this word.	I clung to that device because it held the digital clutter of my past: blurry photos of trips long forgotten, half-finished drafts of ideas, and thousands of messages.	The person or thing there, or already mentioned; also joins a sentence to another ("I know that you are busy").	OK
@@ -142,7 +142,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 141	debug-cefr-b2	0	A	OK	The indefinite article; one, any, or each.	A proposal to expand the community garden prompted a lively debate.	The indefinite article; one, any, or each.	OK
 142	debug-cefr-b2	14	prompted	OK	give an incentive for action	A proposal to expand the community garden prompted a lively debate.	give an incentive for action	OK
 143	debug-cefr-b2	40	to	OK	Shows direction, purpose, or the person who receives something.	Supporters argued that additional space would allow more residents to grow vegetables and provide useful accommodation for visiting volunteers.	Shows direction, purpose, or the person who receives something.	OK
-144	debug-cefr-b2	70	justified	W	having words so spaced that lines have straight even margins	Opponents questioned whether the project justified the expense, particularly when other public facilities needed repairs.	having words so spaced that lines have straight even margins	W
+144	debug-cefr-b2	70	justified	W	having words so spaced that lines have straight even margins	Opponents questioned whether the project justified the expense, particularly when other public facilities needed repairs.	show to be reasonable or provide adequate ground for	OK
 145	debug-cefr-b2	90	The	OK	The definite article; points to a specific person or thing.	The committee initially treated the disagreement as a choice between growth and decline.	The definite article; points to a specific person or thing.	OK
 146	debug-cefr-b2	112	and	OK	Joins words or ideas together.	The committee initially treated the disagreement as a choice between growth and decline.	Joins words or ideas together.	OK
 147	debug-cefr-b2	138	how	M	No dictionary entry for this word.	Yet the complexity of the situation became clearer when residents described how they actually used the garden.	In what way; also "to what degree" ("how big").	OK
@@ -155,7 +155,7 @@ n	story	token	word	verdict	gloss shown	sentence	gloss after	verdict after
 154	debug-cefr-b2	230	unused	OK	not yet used or soiled	A small unused area would become a shared space for workshops and informal visits.	not yet used or soiled	OK
 155	debug-cefr-b2	240	shared	OK	have in common	A small unused area would become a shared space for workshops and informal visits.	have in common	OK
 156	debug-cefr-b2	262	be	U	have the quality of being	Attendance and feedback would be recorded over the summer.	To exist, or to have a quality or a name ("Be careful", "I want to be a doctor"); also used with other verbs.	OK
-157	debug-cefr-b2	264	recorded	OK	set down or registered in a permanent form especially on film or tape for reproduction	Attendance and feedback would be recorded over the summer.	set down or registered in a permanent form especially on film or tape for reproduction	OK
+157	debug-cefr-b2	264	recorded	OK	set down or registered in a permanent form especially on film or tape for reproduction	Attendance and feedback would be recorded over the summer.	make a record of	OK
 158	debug-cefr-b2	268	the	OK	The definite article; points to a specific person or thing.	Attendance and feedback would be recorded over the summer.	The definite article; points to a specific person or thing.	OK
 159	debug-cefr-b2	270	summer	OK	the warmest season of the year	Attendance and feedback would be recorded over the summer.	the warmest season of the year	OK
 160	debug-cefr-b2	290	before	OK	earlier in time	This approach offered a practical way to test assumptions before making a substantial commitment.	Earlier than.	OK
