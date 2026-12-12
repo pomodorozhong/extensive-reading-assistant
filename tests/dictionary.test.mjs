@@ -267,8 +267,12 @@ test('a helper verb used as a noun or a month shows the noun', async () => {
   await assertResolvesIn('The flowers bloom in May.', 'May', 'May')
   // Also in a story that writes "may" in lowercase too, where WordNet's "may" is a shrub.
   await assertResolvesIn('You may go. The flowers bloom in May.', 'May', 'May')
+  // Where the tagger misses the month: a proper noun only, or a helper verb before "is".
+  await assertResolvesIn('We met in early May.', 'May', 'May')
+  await assertResolvesIn('It was a cold May morning.', 'May', 'May')
+  await assertResolvesIn('May is my favourite month.', 'May', 'May')
   // As verbs they keep the learner meaning.
-  for (const [text, word] of [['May I come in?', 'May'], ['You can swim.', 'can'], ['I will go.', 'will'], ['You must come.', 'must']]) {
+  for (const [text, word] of [['May I come in?', 'May'], ['May you be happy.', 'May'], ['You can swim.', 'can'], ['I will go.', 'will'], ['You must come.', 'must']]) {
     assert.deepEqual(await lookUpIn(text, word), { ok: true, text: GRAMMAR_WORDS[word.toLowerCase()] }, `${word} in "${text}"`)
   }
 })

@@ -12,12 +12,14 @@ type Term = { normal: string; tags: string[]; offset: { start: number; length: n
 
 // What the tagger says about one word token, and about the words around it. `afterHelper`: a
 // helper verb or "to" comes just before it, perhaps with "not" between ("will not wound").
+// `beforeFiniteVerb`: a verb other than a base form comes just after it ("May is").
 type TermInfo = {
   tags: string[]
   first: boolean
   afterDeterminer: boolean
   beforeVerb: boolean
   afterHelper: boolean
+  beforeFiniteVerb: boolean
 }
 
 function isHelper(term: Term | undefined): boolean {
@@ -92,6 +94,7 @@ export function tagPartsOfSpeech(text: string, tokens: readonly Token[]): Map<nu
       beforeVerb: terms[position + 1]?.tags.includes('Verb') ?? false,
       afterHelper: isHelper(terms[position - 1]) ||
         (Boolean(terms[position - 1]?.tags.includes('Negative')) && isHelper(terms[position - 2])),
+      beforeFiniteVerb: Boolean(terms[position + 1]?.tags.includes('Verb') && !terms[position + 1]?.tags.includes('Infinitive')),
     })),
   )
 
@@ -116,6 +119,9 @@ export function tagPartsOfSpeech(text: string, tokens: readonly Token[]): Map<nu
     // After a helper verb, "wound" and "fell" are base forms (injure, cut down), not the past of
     // "wind" and "fall", which the dictionary would give a verb: their own entry is shown instead.
     if (pos === 'v' && term.afterHelper && Object.hasOwn(PAST_OF, token.key)) pos = undefined
+    // The tagger often misses the month: "in early May" is only a proper noun, and "May is my
+    // favourite month" a helper verb, though a helper verb is followed by a base form ("May I").
+    if (token.value === 'May' && pos !== 'name' && (!term.tags.includes('Modal') || term.beforeFiniteVerb)) pos = 'n'
     if (pos) tags.set(index, pos)
   })
   return tags
