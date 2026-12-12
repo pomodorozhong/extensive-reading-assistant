@@ -178,17 +178,17 @@ class IndexedDbStore implements LibraryStore {
   }
 
   /**
-   * Read the library again after another tab's save. A write that starts here while the read is
-   * under way is not in what it reads, so loading that would undo the write in memory, and the
-   * next save would undo it in the database too; such a read is thrown away and made again.
-   * After a refused save, `force` loads what is stored, whatever this tab wrote meanwhile.
+   * Read the library again, after another tab's save or this tab's refused one. A write that
+   * starts here while the read is under way is not in what it reads, so loading that would undo
+   * the write in memory, and the next save would undo it in the database too; such a read is
+   * thrown away and made again, and the new read, queued after that write, includes it.
    */
-  private async reload(force = false): Promise<void> {
+  private async reload(): Promise<void> {
     for (;;) {
       const writes = this.writes
       try {
         const data = await readAll(this.db)
-        if (force || this.writes === writes) {
+        if (this.writes === writes) {
           this.load(data)
           return
         }
@@ -273,7 +273,7 @@ class IndexedDbStore implements LibraryStore {
     try {
       await done(tx)
     } catch (error) {
-      await this.reload(true)
+      await this.reload()
       throw error
     }
     this.channel?.postMessage('changed')
