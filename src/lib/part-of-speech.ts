@@ -1,4 +1,5 @@
 import nlp from 'compromise'
+import { classifyWord } from './cefr.ts'
 import { PAST_OF } from './dictionary.ts'
 import type { Token } from './tokenize.ts'
 
@@ -61,13 +62,15 @@ const LANGUAGES = new Set([
 ])
 
 // compromise knows common first names (Sam, Elena) but not all (Max, Leo). A word is also taken
-// as a name when the story only writes it with a capital, at least once in the middle of a
-// sentence, never after "the" or "a", and at least once just before a verb ("Max jumps", "Leo
-// sat"), unless the tagger calls it a place, an organization, a date, or a nationality, or it is
-// a language.
+// as a name when the story only writes it with a capital, never after "the" or "a", and just
+// before a verb ("Max jumps", "Leo sat"), unless the tagger calls it a place, an organization, a
+// date, or a nationality, or it is a language. It must also be in the middle of a sentence at
+// least once, or else start two sentences before a verb ("Max is a dog. Max likes the park."):
+// a singular noun seldom starts a sentence without "the" or "a", but an uncountable one does
+// ("Water flows") and so can an everyday word ("Rain fell"), so those two never count that way.
 function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set<string> {
   const lowercase = new Set<string>()
-  const evidence = new Map<string, { middle: boolean; beforeVerb: boolean; excluded: boolean }>()
+  const evidence = new Map<string, { middle: boolean; beforeVerb: boolean; starts: number; excluded: boolean }>()
   terms.forEach((term, index) => {
     const token = tokens[index]
     if (token.type !== 'word') return
@@ -76,15 +79,18 @@ function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set
       lowercase.add(key)
       return
     }
-    const seen = evidence.get(key) ?? { middle: false, beforeVerb: false, excluded: LANGUAGES.has(key) }
+    const seen = evidence.get(key) ?? { middle: false, beforeVerb: false, starts: 0, excluded: LANGUAGES.has(key) }
     seen.middle ||= !term.first
     seen.beforeVerb ||= term.beforeVerb
-    seen.excluded ||= term.afterDeterminer || term.tags.some((tag) => ['Place', 'Organization', 'Date', 'Demonym'].includes(tag))
+    if (term.first && term.beforeVerb && !term.tags.includes('Uncountable')) seen.starts++
+    seen.excluded ||= term.afterDeterminer ||
+      term.tags.some((tag) => ['Place', 'Organization', 'Date', 'Demonym'].includes(tag))
     evidence.set(key, seen)
   })
   const names = new Set<string>()
   evidence.forEach((seen, key) => {
-    if (!lowercase.has(key) && seen.middle && seen.beforeVerb && !seen.excluded) names.add(key)
+    if (lowercase.has(key) || !seen.beforeVerb || seen.excluded) return
+    if (seen.middle || (seen.starts >= 2 && classifyWord(key) !== 'A1')) names.add(key)
   })
   return names
 }

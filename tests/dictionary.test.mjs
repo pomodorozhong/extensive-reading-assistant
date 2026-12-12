@@ -327,6 +327,18 @@ test('languages and nationalities are not taken as names', async () => {
   }
 })
 
+// A name that only ever starts a sentence was WordNet's: Max a drug's street name, Leo an
+// astrology sign.
+test('a name that only starts sentences is taken as a name when it starts two before a verb', async () => {
+  assert.equal(tagged('Max is a small dog. Max likes the park. Max runs fast.').Max, 'name')
+  assert.deepEqual(await lookUpIn('Max is a small dog. Max likes the park.', 'Max'), { ok: true, text: 'A name in this story.' })
+  assert.equal(tagged('Leo sat down. Leo smiled.').Leo, 'name')
+  // Once is not enough, and an uncountable or A1 word at the start of sentences stays a word.
+  assert.notEqual(tagged('Max is a small dog.').Max, 'name')
+  assert.notEqual(tagged('Water flows. Water is cold.').Water, 'name')
+  assert.notEqual(tagged('Rain fell. Rain kept falling.').Rain, 'name')
+})
+
 test('a name is shown as a name only when the story never writes it in lowercase', async () => {
   assert.deepEqual(await lookupDefinition('max', loadBundled, { partOfSpeech: 'name' }), { ok: true, text: 'A name in this story.' })
   const ordinary = await lookupDefinition('rose', loadBundled, { mayBeName: false, partOfSpeech: 'name' })
