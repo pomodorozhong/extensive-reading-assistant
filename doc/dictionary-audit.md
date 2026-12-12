@@ -2,6 +2,37 @@
 
 An audit of the meanings Story View shows when a reader taps a word, done for [#59](https://github.com/pomodorozhong/extensive-reading-assistant/issues/59) on 2026-12-11 against `main` at f7acf97. It measures how often the shown gloss is wrong, unhelpful, or missing, lists concrete cases, and ranks fixes. Nothing in the app or its dictionary data was changed. The reviewed sample is in [dictionary-audit-sample.tsv](dictionary-audit-sample.tsv).
 
+## Results after the fixes
+
+Recommended fixes 1 to 5 were built on 2026-12-11 for #59 (fix 6, curated expressions, waits on the open question of how a reader selects one). The audit's sections below describe the dictionary before them.
+
+**The reviewed sample.** `npm run audit:dictionary` looks the 200 tokens up again as Story View now does; every changed gloss was judged again by reading it against its sentence, and `dictionary-audit-sample.tsv` keeps both verdicts (`verdict` and `verdict after`). Bad lookups fell from 62 of 200 (31%) to 3 (1.5%):
+
+| After | Bad of 200 | Share |
+|---|---|---|
+| The audit (main at f7acf97) | 62 | 31% |
+| 1. Learner definitions for about 200 grammar words (`src/lib/grammar-words.ts`) | 25 | 13% |
+| 2. Learner meanings for about 300 common words (`data/dictionary/learner-senses.json`) | 11 | 6% |
+| 3. Past and *-ing* forms show the verb | 9 | 5% |
+| *things* gets the meaning of *thing* | 8 | 4% |
+| 4. The part of speech from the sentence | 4 | 2% |
+| 5. Characters' names shown as names, and *Manchester* as the English city | 3 | 1.5% |
+
+The three left: *today* in "Max is very busy today" shows the noun ("the present time or age"), because the tagger gives it no part of speech; *deep* in "deep down" is an expression (fix 6); and *alone* in "food production alone" means *only*, a sense the one meaning per word cannot give.
+
+This share is optimistic. The learner meanings and rules were written while looking at this sample and the ten texts it comes from, so the sample no longer measures the dictionary independently.
+
+**A held-out check.** To measure on text nobody had tuned for, 100 tokens were drawn (seeded, 20 per text) from the five articles in the exam workflow mockup (`design/exam-workflow-mockup/`, 853 words written by the designer, not used by the audit or the fixes), looked up as main does and as Story View does after fixes 1 to 5, and judged the same way. The result is in [dictionary-audit-holdout.tsv](dictionary-audit-holdout.tsv):
+
+| | Bad of 100 |
+|---|---|
+| main at f7acf97 | 27 |
+| After fixes 1 to 5 | 7 |
+
+So about 3 in 10 taps were bad and about 1 in 14 are now, close to the audit's estimate of 6%. Of the 7, four were bad on main too (*clouds* as dust, *anyway*, *left* in "left messages", and *involved* in "the experiment involved raising", where the verb's own entry is not found), and three were made worse by the fixes: *Mrs.* was shown as a name, *cry* in "a faint cry" as the verb, and *fleeting* as the verb *fleet*. The first two were fixed afterwards (titles are no longer names, and the sentence can choose the noun *cry*); since that was found by looking at this sample, the 7 is the held-out figure.
+
+**Known limits.** The tagger is sometimes wrong. Across the audit's ten texts, the part of speech gives about 60 words a better meaning and about 18 a worse one (*jumps* as a noun, "eats it fast" as a verb); words in the learner list only take a part of speech the list gives them, which guards the commonest. An *-ing* word with its own adjective entry shows the verb unless the CEFR lists give it as an adjective (*fleeting*). A word a story only capitalizes and uses before a verb can be taken for a name (*English is hard*). All verdicts, before and after, are one reviewer's.
+
 ## Summary
 
 - **About 3 in 10 taps show a bad result.** In a random sample of 200 word tokens from the ten bundled texts, 62 (31%) showed a wrong meaning, a misleading part of speech, an unhelpful gloss, or no entry. Leaving out the 55 tokens answered by the hand-written function-word list (all fine), it is 62 of 145 (43%).
