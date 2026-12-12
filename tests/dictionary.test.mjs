@@ -315,6 +315,39 @@ test('characters\' names in a story are tagged as names', () => {
   for (const title of ['Mrs', 'Dr']) assert.notEqual(titled[title], 'name', title)
 })
 
+// "I think English is hard" made English a name in this story, as Max is in "Then Max jumps".
+test('languages and nationalities are not taken as names', async () => {
+  for (const [text, word] of [
+    ['I think English is hard.', 'English'],
+    ['My friend speaks French well.', 'French'],
+    ['I like it. Today Spanish is easy.', 'Spanish'],
+    ['She learned Mandarin. Then Mandarin got easier.', 'Mandarin'],
+    ['He speaks Tagalog and Swahili at home.', 'Swahili'],
+  ]) {
+    assert.notEqual(tagged(text)[word], 'name', `${word} in "${text}"`)
+    assert.notEqual((await lookUpIn(text, word)).text, 'A name in this story.', `${word} in "${text}"`)
+  }
+})
+
+// A name that only ever starts a sentence was WordNet's: Max a drug's street name, Leo an
+// astrology sign.
+test('a name that only starts sentences is taken as a name when it starts two before a verb', async () => {
+  assert.equal(tagged('Max is a small dog. Max likes the park. Max runs fast.').Max, 'name')
+  assert.deepEqual(await lookUpIn('Max is a small dog. Max likes the park.', 'Max'), { ok: true, text: 'A name in this story.' })
+  assert.equal(tagged('Leo sat down. Leo smiled.').Leo, 'name')
+  // Once is not enough, and an uncountable or A1 word at the start of sentences stays a word.
+  assert.notEqual(tagged('Max is a small dog.').Max, 'name')
+  assert.notEqual(tagged('Water flows. Water is cold.').Water, 'name')
+  assert.notEqual(tagged('Rain fell. Rain kept falling.').Rain, 'name')
+  // Nor do plurals and "-ing" words, which often start sentences without "the".
+  assert.notEqual(tagged('Elephants are very big. Elephants eat grass all day.').Elephants, 'name')
+  assert.notEqual((await lookUpIn('Elephants are very big. Elephants eat grass all day.', 'Elephants')).text, 'A name in this story.')
+  for (const plural of ['Wolves', 'Dolphins', 'Tourists', 'Volunteers', 'Robots']) {
+    assert.notEqual(tagged(`${plural} are here. ${plural} eat food.`)[plural], 'name', plural)
+  }
+  assert.notEqual(tagged('Gardening is relaxing. Gardening takes time.').Gardening, 'name')
+})
+
 test('a name is shown as a name only when the story never writes it in lowercase', async () => {
   assert.deepEqual(await lookupDefinition('max', loadBundled, { partOfSpeech: 'name' }), { ok: true, text: 'A name in this story.' })
   const ordinary = await lookupDefinition('rose', loadBundled, { mayBeName: false, partOfSpeech: 'name' })
