@@ -48,6 +48,28 @@ const IRREGULAR: Record<string, string> = {
   went: 'go',
 }
 
+// Past forms spelled like another word: used only when the sentence makes them a verb, since
+// "the ground" and "a wound" are nouns, and not after a helper verb (part-of-speech.ts), where
+// "will wound" is to injure and "will fell" to cut down a tree.
+// "lay" (also the present of "lay") and "rose" (which the tagger takes for the flower even in
+// "the sun rose") are left out: the sentence's tags cannot tell them apart.
+export const PAST_OF: Record<string, string> = {
+  fell: 'fall',
+  ground: 'grind',
+  wound: 'wind',
+}
+
+// Helper verbs that are also everyday nouns ("a can of soda", "his will", "a must") or a month
+// ("in May"): as nouns in their sentence, the entry to show instead of the grammar meaning. The
+// month is the capitalized entry, since WordNet's lowercase "may" is a shrub.
+const HELPER_NOUNS: Record<string, string> = {
+  can: 'can@n',
+  may: 'May',
+  might: 'might',
+  must: 'must@n',
+  will: 'will@n',
+}
+
 const shardCache = new Map<string, Record<string, string>>()
 const shardPromises = new Map<string, Promise<Record<string, string>>>()
 
@@ -102,7 +124,7 @@ function partForms(normalized: string, forms: string[], partOfSpeech: PartOfSpee
   const base = normalized.endsWith("'s") ? normalized.slice(0, -2) : normalized
   switch (partOfSpeech) {
     case 'v':
-      return unique([IRREGULAR[normalized], normalized, lemmatize.verb(base), ...verbStems(normalized, forms)].filter(Boolean))
+      return unique([IRREGULAR[normalized] ?? PAST_OF[normalized], normalized, lemmatize.verb(base), ...verbStems(normalized, forms)].filter(Boolean))
     case 'n':
       return unique([normalized, base, lemmatize.noun(base)])
     case 'a':
@@ -235,7 +257,8 @@ export async function lookupDefinition(
   load: (name: string) => Promise<Record<string, string>> = loadShard,
   { mayBeName = true, partOfSpeech, level }: LookupOptions = {},
 ): Promise<DictionaryResult> {
-  const grammar = grammarGloss(word)
+  const helperNoun = partOfSpeech === 'n' && Object.hasOwn(HELPER_NOUNS, normalize(word)) ? HELPER_NOUNS[normalize(word)] : undefined
+  const grammar = helperNoun ? undefined : grammarGloss(word)
   if (grammar) {
     return { ok: true, text: grammar }
   }
@@ -268,7 +291,10 @@ export async function lookupDefinition(
   const afterSurface = forms.indexOf(normalized) + 1
   const verbKeys = isVerbForm(normalized) ? verbStems(normalized, forms).map((form) => `${form}@v`) : []
   const ordinary = [...forms.slice(0, afterSurface), ...verbKeys, ...forms.slice(afterSurface)]
-  const partKeys = partOfSpeech ? partForms(normalized, forms, partOfSpeech).map((form) => `${form}@${partOfSpeech}`) : []
+  const partKeys = [
+    ...(helperNoun ? [helperNoun] : []),
+    ...(partOfSpeech ? partForms(normalized, forms, partOfSpeech).map((form) => `${form}@${partOfSpeech}`) : []),
+  ]
 
   // A name is tried right after its form, or only once no form has an ordinary entry.
   const keys = mayBeName

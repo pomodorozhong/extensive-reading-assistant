@@ -45,11 +45,13 @@ Of about 165,000 definitions, 13,000 use nothing harder than A2 and about 104,00
 | Settings level | At the reader's level | Of which simpler | Above, with a note |
 |---|---|---|---|
 | A1 and A2 | 557 (54%) | 187 | 472 |
-| B1 | 755 (73%) | 154 | 274 |
+| B1 | 754 (73%) | 154 | 275 |
 | B2 | 868 (84%) | 104 | 161 |
 | C1 | 883 (85%) | 99 | 146 |
 
-Before this, an A2 reader had a definition at their level for 350 of those words (34%).
+Before this, an A2 reader had a definition at their level for 350 of those words (34%). Four of the words have no entry at any level.
+
+`node scripts/measure-level-coverage.mjs` measures this table (run `node scripts/build-dictionary.mjs` first). Since #14, giving the small word of a phrasal verb its ordinary meaning moved one word at B1 above the level: *up* in "stood up" is now "being or moving higher in position…", the right meaning, where it was the verb "raise". *forward* went from a simpler definition of the verb ("To ship in a certain way") to the adverb's own, "at or to or toward the front", and *fell* in "the leaves fell" from "cause to fall by delivering a blow" to a simpler definition of *fall*.
 
 ## Limitations
 

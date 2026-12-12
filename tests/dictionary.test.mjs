@@ -229,6 +229,71 @@ test('a part of speech the learner list does not give a word leaves its learner 
   await assertResolves('addressed', 'address@v', { partOfSpeech: 'v' })
 })
 
+// Looks `word` up at its first use in `text`, as Story View does when the reader taps it.
+async function lookUpIn(text, word) {
+  const tokens = tokenize(text)
+  const index = tokens.findIndex((token) => token.value === word)
+  assert.ok(index >= 0, `"${word}" is in "${text}"`)
+  const lowercase = tokens.some((token) => token.type === 'word' && token.key === tokens[index].key && token.value === token.value.toLowerCase())
+  return lookupDefinition(tokens[index].key, loadBundled, { mayBeName: !lowercase, partOfSpeech: tagPartsOfSpeech(text, tokens).get(index) })
+}
+
+async function assertResolvesIn(text, word, key) {
+  const expected = await gloss(key)
+  assert.ok(expected, `no bundled entry for ${key}`)
+  assert.deepEqual(await lookUpIn(text, word), { ok: true, text: expected }, `${word} in "${text}"`)
+}
+
+// The tagger calls the small word of a phrasal verb a verb too, which gave "sat down" the verb
+// "drink down entirely", "looked back" "be behind", and "stood up" and "gave up" "raise".
+test('the small word of a phrasal verb keeps its ordinary meaning', async () => {
+  for (const [text, word] of [
+    ['We sat down.', 'down'],
+    ['She looked back at the house.', 'back'],
+    ['He stood up.', 'up'],
+    ['She gave up.', 'up'],
+    ['He turned off the light.', 'off'],
+  ]) {
+    assert.equal(tagged(text)[word], undefined, `${word} in "${text}" is not tagged a verb`)
+    await assertResolvesIn(text, word, word)
+  }
+})
+
+// "can", "will", "must", and "may" were always the helper verb, even in "a can of soda" and "in May".
+test('a helper verb used as a noun or a month shows the noun', async () => {
+  await assertResolvesIn('She opened a can of soda.', 'can', 'can@n')
+  await assertResolvesIn('He wrote his will before he died.', 'will', 'will@n')
+  await assertResolvesIn('It is a must.', 'must', 'must@n')
+  await assertResolvesIn('The flowers bloom in May.', 'May', 'May')
+  // Also in a story that writes "may" in lowercase too, where WordNet's "may" is a shrub.
+  await assertResolvesIn('You may go. The flowers bloom in May.', 'May', 'May')
+  // Where the tagger misses the month: a proper noun only, or a helper verb before "is".
+  await assertResolvesIn('We met in early May.', 'May', 'May')
+  await assertResolvesIn('It was a cold May morning.', 'May', 'May')
+  await assertResolvesIn('May is my favourite month.', 'May', 'May')
+  // As verbs they keep the learner meaning.
+  for (const [text, word] of [['May I come in?', 'May'], ['May you be happy.', 'May'], ['You can swim.', 'can'], ['I will go.', 'will'], ['You must come.', 'must']]) {
+    assert.deepEqual(await lookUpIn(text, word), { ok: true, text: GRAMMAR_WORDS[word.toLowerCase()] }, `${word} in "${text}"`)
+  }
+})
+
+// "fell", "ground", and "wound" are also words of their own, which won over the verb they are the
+// past of: "the leaves fell" was "cause to fall by delivering a blow".
+test('past forms spelled like another word show their verb when the sentence makes them one', async () => {
+  await assertResolvesIn('The leaves fell.', 'fell', 'fall@v')
+  await assertResolvesIn('He ground the coffee.', 'ground', 'grind@v')
+  await assertResolvesIn('The road wound up the hill.', 'wound', 'wind@v')
+  // As nouns they keep their own meaning.
+  await assertResolvesIn('He sat on the ground.', 'ground', 'ground')
+  await assertResolvesIn('He has a wound.', 'wound', 'wound')
+  // After a helper verb they are base forms: to cut down a tree, and to injure (its own entry, the
+  // noun, as the tags cannot be saved with the definition), not "descend" or "wind".
+  await assertResolvesIn('They will fell the old oak.', 'fell', 'fell')
+  await assertResolvesIn('They want to fell the tree.', 'fell', 'fell')
+  await assertResolvesIn('The bullet will wound him.', 'wound', 'wound')
+  await assertResolvesIn('It did not wound him.', 'wound', 'wound')
+})
+
 // WordNet's first Manchester is the city in New Hampshire; a letter from Manchester, England,
 // means the English one.
 test('the learner list can choose a name\'s entry', async () => {
