@@ -49,10 +49,22 @@ function nameKey(key: string): string {
   return key.replace(/['’]s$/u, '')
 }
 
+// Languages and nationalities, which a story writes with a capital in the middle of a sentence
+// and before a verb as it does a name ("I think English is hard"). The tagger marks some of them
+// (Demonym), but not English, and not the others every time.
+const LANGUAGES = new Set([
+  'african', 'american', 'arabic', 'asian', 'australian', 'brazilian', 'british', 'canadian', 'chinese',
+  'dutch', 'egyptian', 'english', 'european', 'filipino', 'french', 'german', 'greek', 'hebrew', 'hindi',
+  'indian', 'indonesian', 'irish', 'italian', 'japanese', 'korean', 'latin', 'malay', 'mexican', 'persian',
+  'polish', 'portuguese', 'russian', 'scottish', 'spanish', 'swedish', 'swiss', 'thai', 'turkish',
+  'ukrainian', 'vietnamese', 'welsh',
+])
+
 // compromise knows common first names (Sam, Elena) but not all (Max, Leo). A word is also taken
 // as a name when the story only writes it with a capital, at least once in the middle of a
 // sentence, never after "the" or "a", and at least once just before a verb ("Max jumps", "Leo
-// sat"), unless the tagger calls it a place, an organization, or a date.
+// sat"), unless the tagger calls it a place, an organization, a date, or a nationality, or it is
+// a language.
 function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set<string> {
   const lowercase = new Set<string>()
   const evidence = new Map<string, { middle: boolean; beforeVerb: boolean; excluded: boolean }>()
@@ -64,10 +76,10 @@ function storyNames(tokens: readonly Token[], terms: Map<number, TermInfo>): Set
       lowercase.add(key)
       return
     }
-    const seen = evidence.get(key) ?? { middle: false, beforeVerb: false, excluded: false }
+    const seen = evidence.get(key) ?? { middle: false, beforeVerb: false, excluded: LANGUAGES.has(key) }
     seen.middle ||= !term.first
     seen.beforeVerb ||= term.beforeVerb
-    seen.excluded ||= term.afterDeterminer || term.tags.some((tag) => ['Place', 'Organization', 'Date'].includes(tag))
+    seen.excluded ||= term.afterDeterminer || term.tags.some((tag) => ['Place', 'Organization', 'Date', 'Demonym'].includes(tag))
     evidence.set(key, seen)
   })
   const names = new Set<string>()

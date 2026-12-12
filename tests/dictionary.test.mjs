@@ -315,6 +315,18 @@ test('characters\' names in a story are tagged as names', () => {
   for (const title of ['Mrs', 'Dr']) assert.notEqual(titled[title], 'name', title)
 })
 
+// "I think English is hard" made English a name in this story, as Max is in "Then Max jumps".
+test('languages and nationalities are not taken as names', async () => {
+  for (const [text, word] of [
+    ['I think English is hard.', 'English'],
+    ['My friend speaks French well.', 'French'],
+    ['I like it. Today Spanish is easy.', 'Spanish'],
+  ]) {
+    assert.notEqual(tagged(text)[word], 'name', `${word} in "${text}"`)
+    assert.notEqual((await lookUpIn(text, word)).text, 'A name in this story.', `${word} in "${text}"`)
+  }
+})
+
 test('a name is shown as a name only when the story never writes it in lowercase', async () => {
   assert.deepEqual(await lookupDefinition('max', loadBundled, { partOfSpeech: 'name' }), { ok: true, text: 'A name in this story.' })
   const ordinary = await lookupDefinition('rose', loadBundled, { mayBeName: false, partOfSpeech: 'name' })
