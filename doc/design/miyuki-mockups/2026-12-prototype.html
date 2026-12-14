@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Extensive Reading</title>
+  <meta name="claude:search" content="A prototype of an English extensive-reading app. Readers choose a topic, vocabulary level and length, read a generated story, and tap unfamiliar words to add them to a hidden vocabulary list they can review later. Calm green and grey interface with serif reading text, like an e-reader or graded reader.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>if(window.tailwind)tailwind.config={theme:{extend:{screens:{sm:'768px',lg:'1024px'},fontFamily:{sans:['"Instrument Sans"','system-ui','sans-serif'],serif:['Literata','Georgia','serif']},colors:{accent:{DEFAULT:'#1E6A57',soft:'#E4F1EB'},blue:{50:'#EEF6F2',100:'#D9ECE3',200:'#B5D9C8',300:'#86BFA6',400:'#4FA084',500:'#2F8A70',600:'#1E6A57',700:'#175545',800:'#134537',900:'#0F3329'},gray:{50:'#F6F7F6',100:'#EDEFEE',200:'#E1E5E3',300:'#C9CFCC',400:'#9AA39F',500:'#6A7470',600:'#525B58',700:'#3B4340',800:'#29302D',900:'#1A201E'}},maxWidth:{'app':'1440px'}}}}</script>
+  <style>
+    :root{--ink:#1A201E;--paper:#F9FAF9;--line:#E1E5E3;--accent:#1E6A57;--marker:#CDEBDD}
+    body{-webkit-font-smoothing:antialiased}
+    .page{display:none}.page.active{display:block}#new-page.page.active{display:flex}
+    .reader-type{font-family:Literata,Georgia,serif;font-optical-sizing:auto}
+    #story-body{line-height:1.8}
+    .word{font:inherit;color:inherit;background:none;padding:0 1px;border-bottom:1.5px dotted #9AA39F;cursor:pointer;border-radius:2px;transition:background-size .25s ease}
+    .word:hover{border-bottom-color:var(--accent)}
+    /* 被點過的字：像螢光筆畫過，只畫線、不顯示意思 */
+    .word.marked{border-bottom-color:transparent;background:linear-gradient(transparent 58%,var(--marker) 58%) no-repeat;background-size:100% 100%}
+    .switch-dot{transition:transform .18s}
+    .vocab-list{display:none}.review-mode .vocab-list{display:grid}
+    .saved-button.is-saved{background:var(--accent);color:#fff;border-color:var(--accent)}
+    select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236A7470' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px!important}
+    header nav button{position:relative;padding:6px 0;color:#525B58}
+    header nav button:hover{color:var(--ink)}
+    header nav button[aria-current=page]{color:var(--ink);font-weight:600}
+    header nav.sm\:flex button[aria-current=page]::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;border-radius:2px;background:var(--accent)}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .home-title{font-family:Literata,Georgia,serif;font-weight:400;letter-spacing:-.02em}
+    .chip-card{background:#E4E9E6}.chip-card:hover{background:#D9E0DC}
+    .tag{display:inline-flex;align-items:center;border-radius:999px;background:#E4E9E6;color:#29302D;font-size:12px;font-weight:500;line-height:1;padding:7px 11px;white-space:nowrap}
+    .tag.level{background:#D9ECE3;color:#134537}
+    .pill{border:1px solid #C9CFCC;background:#fff;color:#29302D;border-radius:999px;font-size:13px;padding:7px 13px;min-height:36px;transition:background .15s,color .15s}
+    .pill:hover{border-color:#6A7470}
+    .pill[aria-checked=true]{background:#1A201E;border-color:#1A201E;color:#fff}
+    .changed-dot{font-size:11px;color:#1E6A57;font-weight:600}
+    .quiz-opt{display:block;width:100%;text-align:left;border:1px solid #E1E5E3;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4;background:#fff}
+    .quiz-opt:hover:not(:disabled){border-color:#6A7470}
+    .quiz-opt.right{border-color:#1E6A57;background:#E4F1EB}.quiz-opt.wrong{border-color:#C9CFCC;background:#F6F7F6;color:#6A7470}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body class="bg-[#E9EDEB] font-sans text-[#1A201E]">
+<div class="mx-auto min-h-screen max-w-[1440px] bg-[#F9FAF9]">
+  <header class="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-gray-200 bg-[#F9FAF9]/90 px-4 backdrop-blur sm:px-7 lg:px-16">
+    <button id="brand-home" type="button" class="font-serif text-lg font-semibold tracking-tight">Extensive Reading</button>
+    <nav class="hidden items-center gap-3 text-xs text-gray-600 sm:flex sm:gap-6 sm:text-sm" aria-label="Main navigation">
+      <button type="button" data-view="new" aria-current="page">New Story</button>
+      <button type="button" data-view="stories">My Stories</button>
+      <button type="button" data-view="vocabulary">Vocabulary</button>
+      <button type="button" data-view="settings">Settings</button>
+    </nav>
+    <button id="mobile-menu-button" type="button" aria-label="Open menu" aria-expanded="false" class="rounded-lg border border-gray-200 p-2 text-gray-700 sm:hidden"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <nav id="mobile-menu" class="absolute right-4 top-14 z-50 hidden min-w-44 rounded-xl border border-gray-200 bg-white p-2 shadow-lg sm:hidden" aria-label="Mobile navigation">
+      <button type="button" data-view="new" class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50">New Story</button>
+      <button type="button" data-view="stories" class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50">My Stories</button>
+      <button type="button" data-view="vocabulary" class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50">Vocabulary</button>
+      <button type="button" data-view="settings" class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-50">Settings</button>
+    </nav>
+  </header>
+
+  <main id="new-page" class="page active relative mx-auto flex h-[calc(100dvh-4rem)] max-w-5xl flex-col items-center justify-center overflow-hidden px-4 py-6 sm:px-8">
+    <section class="w-full max-w-3xl text-center">
+      <p class="mb-4 text-sm text-gray-500">A little English reading, made for you</p>
+      <h1 class="home-title text-4xl sm:text-6xl">What would you like to read?</h1>
+      <p class="mx-auto mt-4 max-w-xl text-sm leading-6 text-gray-600 sm:text-base">Enter a topic, or leave it blank for a general story.</p>
+      <label for="topic" class="sr-only">Story topic</label>
+      <div id="search-controls" class="relative mx-auto mt-8 w-full max-w-3xl">
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <div class="flex min-w-0 flex-1 items-center rounded-full border border-gray-300 bg-white pl-5 pr-1.5 transition focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-100">
+            <span class="mr-3 text-lg text-gray-400" aria-hidden="true">⌕</span>
+            <input id="topic" maxlength="160" placeholder="A robot learns to cook…" class="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-gray-400">
+            <button id="clear-topic" type="button" aria-label="Clear topic" class="hidden rounded-full px-2 text-xl text-gray-400 hover:bg-gray-100">×</button>
+            <button id="generate" type="button" class="ml-2 shrink-0 rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">Generate story</button>
+          </div>
+
+        </div>
+      </div>
+      <div class="mx-auto mt-4 w-full max-w-3xl text-left">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div class="min-w-0"><div class="flex items-center justify-between gap-1 text-xs font-medium text-gray-600"><label for="level-select">Vocabulary level</label><button id="open-guide" type="button" class="shrink-0 text-[10px] font-normal text-blue-700 underline underline-offset-2">How to choose?</button></div><select id="level-select" class="mt-1 block h-11 w-full rounded-full border border-gray-300 bg-white px-5 text-sm font-medium text-gray-800"><option>A1</option><option selected>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select></div>
+          <label class="block min-w-0 text-xs font-medium text-gray-600">Reading length<select id="length-select" class="mt-1 block h-11 w-full rounded-full border border-gray-300 bg-white px-5 text-sm font-medium text-gray-800"><option value="5" selected>5 min · ~400 words</option><option value="10">10 min · ~900 words</option><option value="15">15 min · ~1,400 words</option></select></label>
+          <label class="block min-w-0 text-xs font-medium text-gray-600">Text type<select id="type-select" class="mt-1 block h-11 w-full rounded-full border border-gray-300 bg-white px-5 text-sm font-medium text-gray-800"><option>Any</option><option>Stories</option><option>Real life</option><option>Ideas</option><option>Practical</option></select></label>
+          <label class="block min-w-0 text-xs font-medium text-gray-600">Format<select id="format-select" class="mt-1 block h-11 w-full rounded-full border border-gray-300 bg-white px-5 text-sm font-medium text-gray-800"><option value="">Any format</option></select></label>
+        </div>
+      </div>
+      <div class="mx-auto mt-5 w-full max-w-3xl text-left">
+        <h2 class="mb-3 text-sm font-medium text-gray-500">Or start from one of these</h2>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <button type="button" class="topic-chip chip-card flex min-h-[76px] items-center rounded-2xl px-5 py-3 text-left transition" data-topic="A rainy afternoon at a bookshop"><span class="min-w-0"><span class="block text-[15px] font-medium leading-snug text-gray-900">A rainy afternoon at a bookshop</span><span class="mt-0.5 block text-[13px] text-gray-600">A cozy short story</span></span></button>
+          <button type="button" class="topic-chip chip-card flex min-h-[76px] items-center rounded-2xl px-5 py-3 text-left transition" data-topic="A weekend in Tokyo"><span class="min-w-0"><span class="block text-[15px] font-medium leading-snug text-gray-900">A weekend in Tokyo</span><span class="mt-0.5 block text-[13px] text-gray-600">A travel account</span></span></button>
+          <button type="button" class="topic-chip chip-card flex min-h-[76px] items-center rounded-2xl px-5 py-3 text-left transition" data-topic="A mystery about a missing cat"><span class="min-w-0"><span class="block text-[15px] font-medium leading-snug text-gray-900">A mystery about a missing cat</span><span class="mt-0.5 block text-[13px] text-gray-600">A short mystery</span></span></button>
+        </div>
+      </div>
+      <p id="loading" class="mt-2 hidden text-right text-sm text-gray-500">Creating your story…</p>
+
+    </section>
+    <button id="how-it-works" type="button" class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-medium text-gray-600 underline underline-offset-4 hover:text-blue-700">How it works</button>
+  </main>
+
+  <main id="reader-page" class="page mx-auto max-w-7xl px-3 pb-20 pt-4 sm:px-6">
+    <div class="mb-3 h-[3px] overflow-hidden rounded bg-gray-200"><span id="progress-bar" class="block h-full w-0 bg-blue-600"></span></div>
+    <div class="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_300px]">
+      <article class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-8 lg:px-14 lg:py-12">
+        <div class="mb-6 flex flex-wrap items-center gap-2"><button id="back-settings" class="mr-auto text-xs text-gray-600 hover:underline">← Back to story settings</button><div class="flex items-center gap-2" role="group" aria-label="Reading tools"><button id="font-down" aria-label="Smaller text" class="rounded border border-gray-200 px-3 py-1.5 text-xs">A−</button><button id="font-up" aria-label="Larger text" class="rounded border border-gray-200 px-3 py-1.5 text-xs">A+</button><label for="font-family" class="sr-only">Reading font</label><select id="font-family" class="h-8 rounded border border-gray-200 bg-white px-2 text-xs"><option value="serif">Serif</option><option value="sans">Sans</option><option value="mono">Monospace</option></select><button id="save-story" class="saved-button rounded border border-gray-300 px-3 py-1.5 text-xs font-semibold">Save story</button></div></div>
+        <div class="mb-5 flex flex-wrap items-center gap-2" aria-label="Story settings"><span id="article-level" class="tag level">A2</span><span id="article-type" class="tag">Any type</span><span id="article-time" class="tag">About 5 min</span><span id="article-words" class="tag">~400 words</span></div>
+        <h1 id="article-title" class="reader-type border-b border-gray-200 pb-6 text-3xl font-medium tracking-tight sm:text-[2.6rem] sm:leading-tight">A New Story</h1>
+                <div id="story-body" class="reader-type mx-auto max-w-[66ch] space-y-6 py-6 text-lg leading-8 text-gray-800">
+          <p>The <button class="word">morning</button> was <button class="word">quiet</button>. A small sound came from the old wooden door. Alex took a deep breath and stepped inside. Something <button class="word">unexpected</button> was waiting there.</p>
+          <p>The room was full of books, plants, and warm light. Near the window, a little dog looked up from a blue <button class="word">blanket</button>. It had a note beside it. Alex picked up the note and read the words <button class="word">slowly</button>.</p>
+          <p>“Every good story begins with a <button class="word">question</button>,” it said. Alex smiled. Outside, the rain began to fall, but inside the room, a new <button class="word">adventure</button> was just getting started.</p>
+        </div>
+        <section id="next-story" class="mt-8 rounded-2xl bg-[#EEF1EF] p-5 sm:p-6" aria-labelledby="next-reading-title">
+          <h2 id="next-reading-title" class="font-serif text-xl font-medium">Next story</h2>
+          <div class="mt-4 flex flex-wrap items-center gap-2"><button id="skip-to-next" type="button" class="rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">Read another story</button><button id="toggle-adjust" type="button" aria-expanded="false" aria-controls="adjust-panel" class="rounded-full border border-gray-300 bg-white px-5 py-3 text-sm font-medium text-gray-800 hover:border-gray-500">Change settings</button></div>
+          <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-600"><span class="mr-1">Keeps</span><span id="keep-tags" class="flex flex-wrap gap-1.5"></span></div>
+          <div id="adjust-panel" class="mt-5 hidden border-t border-gray-300/70 pt-5">
+            <label for="next-topic" class="text-sm font-medium">Topic</label>
+            <input id="next-topic" maxlength="160" placeholder="Leave blank for a story like this one" class="mt-2 h-11 w-full rounded-full border border-gray-300 bg-white px-4 text-base outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 sm:text-sm">
+            <div id="adjust-rows" class="mt-4 space-y-4"></div>
+            <div class="mt-5 flex flex-wrap items-center gap-2"><button id="adjust-generate" type="button" class="rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">Generate story</button><button id="adjust-reset" type="button" class="rounded-full px-4 py-3 text-sm text-gray-600 hover:text-gray-900">Reset</button><span id="adjust-summary" class="text-xs text-gray-600"></span></div>
+          </div>
+        </section>
+      </article>
+      <div class="space-y-3 sm:sticky sm:top-24">
+      <aside id="vocab-panel" class="rounded-2xl border border-gray-200 bg-white p-5">
+        <div class="flex items-center justify-between gap-3"><h2 class="text-sm font-semibold">Vocabulary</h2><div class="flex items-center gap-2"><span id="mode-label" class="text-xs text-gray-500">Reading mode</span><button id="reveal-toggle" role="switch" aria-checked="false" aria-label="Show saved word meanings" class="flex h-6 w-10 items-center rounded-full bg-gray-300 p-1"><span class="switch-dot h-4 w-4 rounded-full bg-white"></span></button></div></div>
+        <p id="vocab-status" class="mt-3 text-xs text-gray-500">0 words added · meanings hidden</p>
+        <ul id="vocab-list" class="vocab-list mt-2 gap-2"></ul>
+      </aside>
+      <section id="quiz-panel" class="rounded-2xl bg-[#E4E9E6] p-5" aria-labelledby="quiz-panel-title">
+        <h2 id="quiz-panel-title" class="text-sm font-semibold">Quiz</h2>
+        <p id="pq-status" class="mt-1 text-xs text-gray-600">Tap words in the story to quiz yourself on them.</p>
+        <div class="mt-4">
+          <button id="pq-start" type="button" class="w-full rounded-full bg-[#1A201E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-30">Start quiz</button>
+          <div id="pq-box" class="hidden" aria-live="polite" aria-label="Word quiz for this story">
+            <div class="flex items-center justify-between text-xs text-gray-500"><span id="pq-count"></span><button id="pq-close" type="button" class="underline underline-offset-2">Close</button></div>
+            <p id="pq-question" class="mt-2 text-sm"></p>
+            <div id="pq-options" class="mt-3 space-y-2"></div>
+            <p id="pq-feedback" class="mt-3 hidden text-xs"></p>
+            <button id="pq-next" type="button" class="mt-3 hidden w-full rounded-full bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">Next word</button>
+          </div>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="fixed inset-x-0 bottom-0 z-10 flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 text-xs text-gray-600 sm:hidden"><span><b id="mobile-progress">0%</b> read</span><button id="mobile-review" class="rounded-lg border border-gray-300 px-3 py-2 font-semibold text-gray-800">Review words</button></div>
+  </main>
+
+  <main id="stories-page" class="page mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6">
+    <h1 class="font-serif text-4xl font-medium tracking-tight">My Stories</h1><p class="mt-2 text-sm text-gray-600">Saved stories and your recent reading history.</p>
+    <section class="mt-8"><div class="mb-3 flex items-baseline justify-between"><h2 class="font-serif text-xl font-medium">Saved stories</h2><span id="saved-story-count" class="text-xs text-gray-500"></span></div><div id="stories-list" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div></section>
+    <section class="mt-10"><div class="mb-3 flex items-baseline justify-between"><div><h2 class="font-serif text-xl font-medium">History</h2><p class="mt-1 text-sm text-gray-500">Stories you generated recently, including ones you did not save.</p></div><span id="history-count" class="text-xs text-gray-500"></span></div><div id="history-list" class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6"></div></section>
+  </main>
+  <main id="vocabulary-page" class="page mx-auto max-w-4xl px-4 pb-20 pt-8 sm:px-6">
+    <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 class="font-serif text-4xl font-medium tracking-tight">Vocabulary</h1><p class="mt-2 text-sm text-gray-600">Review words saved from your stories.</p></div><button id="word-quiz-start" type="button" class="rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Quiz my words</button></div>
+    <section id="word-quiz" class="mt-6 hidden rounded-2xl bg-[#EEF1EF] p-5 sm:p-6" aria-live="polite" aria-label="Word quiz">
+      <div class="flex items-center justify-between text-xs text-gray-600"><span id="wq-count"></span><button id="wq-close" type="button" class="underline underline-offset-2">Close quiz</button></div>
+      <p id="wq-question" class="mt-3 text-base"></p>
+      <div id="wq-options" class="mt-4 grid gap-2 sm:grid-cols-3"></div>
+      <p id="wq-feedback" class="mt-3 hidden text-sm"></p>
+      <button id="wq-next" type="button" class="mt-4 hidden rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white">Next word</button>
+    </section>
+    <div id="all-vocabulary" class="mt-6 grid gap-3 sm:grid-cols-2"></div>
+  </main>
+  <main id="settings-page" class="page mx-auto max-w-2xl px-4 pb-20 pt-8 sm:px-6">
+    <button type="button" data-view="new" class="mb-6 text-sm text-gray-600 hover:underline">← Back to New Story</button>
+    <h1 class="font-serif text-4xl font-medium tracking-tight">Settings</h1>
+    <p class="mt-3 text-sm leading-6 text-gray-600">Add your AI provider details before generating your first story. You can change them later.</p>
+    <section class="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+      <div class="mb-5"><span class="mb-2 block text-sm font-semibold">AI provider</span><div class="flex h-12 items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm font-medium"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 text-blue-700">G</span>Google Gemini</div></div>
+      <label for="api-key" class="mb-2 block text-sm font-semibold">Gemini API key</label><input id="api-key" type="password" autocomplete="off" placeholder="Paste your API key" class="h-12 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+      <p class="mt-3 text-xs leading-5 text-gray-500">Prototype preview: the connection is simulated. Your key is not sent or saved. A live product should store credentials securely on its server.</p>
+      <p id="api-status" class="mt-3 hidden text-sm text-blue-800"></p><p id="api-return-note" class="mt-2 hidden text-sm text-gray-600"></p>
+      <button id="save-api" type="button" class="mt-5 w-full rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">Save and continue</button>
+    </section>
+  </main>
+</div>
+
+<div id="api-notice" class="fixed inset-x-4 bottom-5 z-[60] mx-auto hidden max-w-xl rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6" role="alert" aria-live="assertive">
+  <p class="font-semibold">Set up Gemini to generate a story</p>
+  <p class="mt-1 text-sm leading-5 text-gray-600">Connect your Gemini API key in Settings before generating.</p>
+  <div class="mt-4 flex justify-end gap-2"><button id="cancel-api-notice" type="button" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Cancel</button><button id="go-api-settings" type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Go to Settings</button></div>
+</div>
+
+<div id="how-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/40 p-4"><section class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><div class="flex items-center justify-between"><h2 class="text-lg font-semibold">How it works</h2><button id="close-how" type="button" class="h-9 w-9 rounded-full border border-gray-200 text-xl text-gray-600">×</button></div><ol class="mt-5 space-y-4 text-sm text-gray-700"><li><b>1. Choose</b><span class="mt-1 block text-gray-500">Pick a topic, level and reading time.</span></li><li><b>2. Read</b><span class="mt-1 block text-gray-500">Tap unfamiliar words to add them to your Vocabulary. Meanings stay hidden while you read.</span></li><li><b>3. Review and continue</b><span class="mt-1 block text-gray-500">Open Review mode to see the words and their meanings, quiz yourself on them, and keep reading with the same or new settings.</span></li></ol></section></div>
+<div id="guide-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/50 p-0 sm:items-center sm:p-5">
+  <section class="max-h-[92vh] w-full max-w-3xl overflow-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-7">
+    <div class="flex items-start justify-between gap-4"><div><h2 id="modal-title" class="text-xl font-semibold sm:text-2xl">Which level should I choose?</h2><p id="modal-intro" class="mt-2 text-sm leading-6 text-gray-600">Choose a level where reading feels easy and you know almost every word. Extensive reading works best when you can enjoy the story without stopping often.</p></div><button id="close-modal" class="h-9 w-9 rounded-lg border border-gray-200 text-xl text-gray-500">×</button></div>
+    <div id="guide-body" class="mt-5">
+      <div class="grid gap-x-5 sm:grid-cols-2">
+        <div class="grid grid-cols-[34px_1fr] gap-3 border-t border-gray-200 py-3"><b>A1</b><span class="text-sm leading-5 text-gray-600">Very short, simple sentences about familiar things like family, food, and home.</span></div>
+        <div class="grid grid-cols-[34px_1fr] gap-3 border-t border-gray-200 py-3"><b>A2</b><span class="text-sm leading-5 text-gray-600">Everyday phrases and simple stories about daily life.</span></div>
+        <div class="grid grid-cols-[34px_1fr] gap-3 border-t border-gray-200 py-3"><b>B1</b><span class="text-sm leading-5 text-gray-600">Clear stories on familiar topics, with most everyday words.</span></div>
+        <div class="grid grid-cols-[34px_1fr] gap-3 border-t border-gray-200 py-3"><b>B2</b><span class="text-sm leading-5 text-gray-600">Longer stories with some abstract ideas and less common words.</span></div>
+        <div class="grid grid-cols-[34px_1fr] gap-3 border-t border-gray-200 py-3"><b>C1</b><span class="text-sm leading-5 text-gray-600">Detailed, complex writing with idioms and a wide vocabulary.</span></div>
+        <div class="grid grid-cols-[34px_1fr] gap-3 border-t border-gray-200 py-3"><b>C2</b><span class="text-sm leading-5 text-gray-600">Almost anything, including subtle and literary language.</span></div>
+      </div>
+      <div class="mt-4 rounded-lg bg-gray-100 p-4 text-sm text-gray-600">If you keep stopping to look up words, try a lower level.</div>
+      <button id="start-check" class="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800 hover:bg-blue-100">Not sure? Take a 1-minute level check</button>
+    </div>
+    <div id="check-body" class="mt-5 hidden">
+      <div class="mb-4 flex justify-between text-xs text-gray-500"><span id="question-count">Question 1 of 6</span><span>Quick estimate</span></div><div class="mb-5 h-1 overflow-hidden rounded bg-gray-100"><span id="question-progress" class="block h-full w-0 bg-blue-500"></span></div>
+      <p id="question-passage" class="reader-type rounded-lg border border-gray-200 bg-gray-50 p-4 text-base leading-7 text-gray-700"></p><h3 id="question-title" class="my-4 text-sm font-semibold"></h3><div id="answer-options" class="grid gap-2"></div>
+      <div id="question-actions" class="mt-5 flex items-center justify-between"><button id="back-guide" class="rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-600">← Level guide</button><button id="next-question" disabled class="rounded-lg bg-[#1A201E] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Next</button></div>
+      <div id="check-result" class="mt-5 hidden rounded-xl border border-blue-200 bg-blue-50 p-5"><span class="text-xs font-medium text-blue-700">Your starting point</span><strong id="result-level" class="my-1 block text-2xl"></strong><p class="text-xs leading-5 text-gray-600">This quick check is only an estimate. Choose an easier level if reading starts to feel difficult.</p><button id="use-level" class="mt-4 w-full rounded-lg bg-[#1A201E] py-3 text-sm font-semibold text-white">Use this level</button></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// 在預覽視窗等受限環境中，localStorage 可能被擋；改用記憶體暫存，避免整頁程式中斷
+const store=(()=>{try{const t='__tw_test';window.localStorage.setItem(t,'1');window.localStorage.removeItem(t);return window.localStorage}catch(e){const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),key:i=>[...m.keys()][i]??null,get length(){return m.size}}}})();
+</script>
+<script>
+const hint={A1:'Very short, simple sentences about familiar things.',A2:'Everyday phrases and simple stories about daily life.',B1:'Clear stories on familiar topics, with most everyday words.',B2:'Longer stories with some abstract ideas and less common words.',C1:'Detailed writing with idioms and a wide vocabulary.',C2:'Subtle language, including literary writing.'};let apiConfigured=false,pendingGeneration=false,hasGeneratedStory=false;let level='A2',minutes=5,type='Any',format='',settingsCustomized=false,review=false,fontSize=18,recorded=new Map(),savedWords=new Set(JSON.parse(store.getItem('tw-saved-words')||'[]')),storySaved=false;
+const topic=document.getElementById('topic');
+const formatMap={Stories:['Short story','Fairy tale','Fable','Myth or legend','Play script'],'Real life':['Everyday situation','Biography','Travel account','News article'],Ideas:['How it works','Opinion','Thought experiment','Science explainer'],Practical:['Conversation','Email or message','Instructions','How-to guide']};
+function renderFormats(){const select=document.getElementById('format-select'),choices=formatMap[type]||[];select.replaceChildren(new Option('Any format',''));choices.forEach(item=>select.add(new Option(item,item)));if(!choices.includes(format))format='';select.value=format}
+function updateSummary(){document.getElementById('level-select').value=level;document.getElementById('length-select').value=String(minutes);document.getElementById('type-select').value=type;renderFormats();document.getElementById('format-select').value=format}
+document.getElementById('level-select').addEventListener('change',e=>{level=e.target.value;settingsCustomized=true});document.getElementById('length-select').addEventListener('change',e=>{minutes=Number(e.target.value);settingsCustomized=true});document.getElementById('type-select').addEventListener('change',e=>{type=e.target.value;format='';settingsCustomized=true;renderFormats()});document.getElementById('format-select').addEventListener('change',e=>{format=e.target.value;settingsCustomized=true});
+topic.addEventListener('input',()=>{document.getElementById('clear-topic').classList.toggle('hidden',!topic.value)});document.getElementById('clear-topic').addEventListener('click',()=>{topic.value='';document.getElementById('clear-topic').classList.add('hidden');topic.focus()});document.getElementById('mobile-menu-button').addEventListener('click',()=>{const menu=document.getElementById('mobile-menu'),open=menu.classList.toggle('hidden')===false;document.getElementById('mobile-menu-button').setAttribute('aria-expanded',String(open))});
+document.querySelectorAll('.topic-chip').forEach(b=>b.addEventListener('click',()=>{topic.value=b.dataset.topic}));renderFormats();
+function showPage(id,updateAddress=true){document.querySelectorAll('.page').forEach(p=>{const active=p.id===id;p.classList.toggle('active',active);p.style.display=active?(id==='new-page'?'flex':'block'):'none'});document.querySelectorAll('[data-view]').forEach(b=>{const destination=b.dataset.view==='new'?(hasGeneratedStory?'reader-page':'new-page'):({stories:'stories-page',vocabulary:'vocabulary-page',settings:'settings-page'}[b.dataset.view]);const active=(id===destination)||(id==='reader-page'&&destination==='reader-page');if(b.parentElement.tagName==='NAV'){if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});if(updateAddress){const route=({'new-page':'new','reader-page':'story','stories-page':'stories','vocabulary-page':'vocabulary','settings-page':'api-setup'}[id]||'new');if(location.hash!=='#'+route){try{history.pushState({page:id},'','#'+route)}catch(e){/* 預覽沙盒不允許改網址，略過即可 */}}}window.scrollTo(0,0);if(id==='stories-page')renderStories();if(id==='vocabulary-page'){if(typeof renderWordQuiz==='function'){wq=null;renderWordQuiz()}renderAllWords()}}
+document.getElementById('how-it-works').addEventListener('click',()=>{const m=document.getElementById('how-modal');m.classList.remove('hidden');m.classList.add('flex')});document.getElementById('close-how').addEventListener('click',()=>{const m=document.getElementById('how-modal');m.classList.add('hidden');m.classList.remove('flex')});function nextSimilarStory(){const title=document.getElementById('article-title').textContent;topic.value='A story similar to '+title;document.getElementById('generate').click()}document.getElementById('skip-to-next').addEventListener('click',nextSimilarStory);
+document.getElementById('brand-home').addEventListener('click',()=>showPage('new-page'));
+const routeToPage={'#new':'new-page','#story':'reader-page','#stories':'stories-page','#vocabulary':'vocabulary-page','#api-setup':'settings-page'};showPage(routeToPage[location.hash]||'new-page',false);window.addEventListener('popstate',()=>showPage(routeToPage[location.hash]||'new-page',false));window.addEventListener('hashchange',()=>showPage(routeToPage[location.hash]||'new-page',false));
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{showPage(b.dataset.view==='new'?(hasGeneratedStory?'reader-page':'new-page'):({stories:'stories-page',vocabulary:'vocabulary-page',settings:'settings-page'}[b.dataset.view]));document.getElementById('mobile-menu').classList.add('hidden');document.getElementById('mobile-menu-button').setAttribute('aria-expanded','false')}));
+const meanings={morning:'The early part of the day.',quiet:'Making little or no noise.',unexpected:'Not expected; surprising.',blanket:'A warm cover used on a bed.',slowly:'Not quickly; at a relaxed speed.',question:'A sentence that asks for information.',adventure:'An exciting or unusual experience.'};
+function renderWords(){const list=document.getElementById('vocab-list');list.replaceChildren();document.getElementById('vocab-status').textContent=recorded.size+' word'+(recorded.size===1?'':'s')+' added to Vocabulary · meanings '+(review?'shown':'hidden');document.getElementById('mode-label').textContent=review?'Review mode':'Reading mode';document.getElementById('reveal-toggle').setAttribute('aria-checked',String(review));document.getElementById('reveal-toggle').classList.toggle('bg-gray-800',review);document.getElementById('reveal-toggle').classList.toggle('bg-gray-300',!review);document.querySelector('#reveal-toggle span').classList.toggle('translate-x-4',review);document.getElementById('mobile-review').textContent=review?'Hide meanings':'Review words';if(window.panelQuiz)panelQuiz.update();recorded.forEach((meaning,word)=>{const li=document.createElement('li');li.className='py-1.5';const name=document.createElement('strong');name.className='block text-sm';name.textContent=word;li.append(name);if(review){const def=document.createElement('small');def.className='mt-1 block text-xs leading-5 text-gray-500';def.textContent=meaning;li.append(def)}list.append(li)})}
+function persistWords(){try{store.setItem('tw-saved-words',JSON.stringify([...savedWords]))}catch{}}
+function toggleWord(el){const word=el.textContent.toLowerCase();if(recorded.has(word)){recorded.delete(word);savedWords.delete(word);el.classList.remove('marked')}else{recorded.set(word,meanings[word]||'Saved from this story for later review.');savedWords.add(word);el.classList.add('marked')}persistWords();renderWords()}
+document.querySelectorAll('.word').forEach(w=>w.addEventListener('click',()=>toggleWord(w)));
+function setReview(on){review=on;document.getElementById('reader-page').classList.toggle('review-mode',review);renderWords();if(innerWidth<768)document.getElementById(review?'vocab-panel':'story-body').scrollIntoView({behavior:'smooth',block:review?'center':'start'})}document.getElementById('reveal-toggle').addEventListener('click',()=>setReview(!review));document.getElementById('mobile-review').addEventListener('click',()=>setReview(!review));
+function showSaved(){const button=document.getElementById('save-story');button.classList.toggle('is-saved',storySaved);button.textContent=storySaved?'Saved':'Save story';button.setAttribute('aria-pressed',String(storySaved))}document.getElementById('save-story').addEventListener('click',()=>{storySaved=!storySaved;const title=document.getElementById('article-title').textContent,key='tw-story:'+title;if(storySaved)store.setItem(key,JSON.stringify({title,body:document.getElementById('story-body').innerText,bodyHtml:document.getElementById('story-body').innerHTML,level,minutes,type,format}));else store.removeItem(key);showSaved()});
+document.getElementById('font-up').addEventListener('click',()=>{fontSize=Math.min(25,fontSize+1);document.getElementById('story-body').style.fontSize=fontSize+'px'});document.getElementById('font-down').addEventListener('click',()=>{fontSize=Math.max(15,fontSize-1);document.getElementById('story-body').style.fontSize=fontSize+'px'});document.getElementById('font-family').addEventListener('change',e=>{const body=document.getElementById('story-body');body.style.fontFamily=e.target.value==='sans'?'system-ui, sans-serif':e.target.value==='mono'?'ui-monospace, monospace':"Georgia, 'Times New Roman', serif"});
+document.getElementById('generate').addEventListener('click',()=>{if(!apiConfigured){pendingGeneration=false;document.getElementById('api-notice').classList.remove('hidden');return}const btn=document.getElementById('generate'),load=document.getElementById('loading');btn.disabled=true;btn.textContent='Creating your story…';load.classList.remove('hidden');setTimeout(()=>{const title=topic.value.trim()||'A Surprise Story';hasGeneratedStory=true;document.getElementById('article-title').textContent=title;document.getElementById('article-level').textContent=level;document.getElementById('article-type').textContent=(type==='Any'?'Any type':type)+(format?' · '+format:'');document.getElementById('article-time').textContent='About '+minutes+' min';document.getElementById('article-words').textContent='~'+({5:400,10:900,15:1400}[minutes])+' words';recorded.clear();document.querySelectorAll('.word').forEach(w=>w.classList.remove('marked'));review=false;storySaved=!!store.getItem('tw-story:'+title);recordStoryHistory();closeAdjust();if(window.panelQuiz)panelQuiz.close();showSaved();renderWords();btn.disabled=false;btn.textContent='Generate story';load.classList.add('hidden');showPage('reader-page')},700)});
+document.getElementById('back-settings').addEventListener('click',()=>showPage('new-page'));document.getElementById('cancel-api-notice').addEventListener('click',()=>document.getElementById('api-notice').classList.add('hidden'));document.getElementById('go-api-settings').addEventListener('click',()=>{pendingGeneration=true;document.getElementById('api-notice').classList.add('hidden');showPage('settings-page')});document.getElementById('save-api').addEventListener('click',()=>{apiConfigured=true;document.getElementById('api-key').value='';document.getElementById('api-status').textContent='Provider setup complete for this preview.';document.getElementById('api-status').classList.remove('hidden');const resume=pendingGeneration;pendingGeneration=false;showPage('new-page');if(resume)document.getElementById('generate').click()});
+function recordStoryHistory(){const item={title:document.getElementById('article-title').textContent,body:document.getElementById('story-body').innerText,bodyHtml:document.getElementById('story-body').innerHTML,level,minutes,type,format,createdAt:Date.now()};let history=[];try{history=JSON.parse(store.getItem('tw-story-history')||'[]')}catch{}history.unshift(item);store.setItem('tw-story-history',JSON.stringify(history.slice(0,40)))}
+function makeStoryCard(item,compact=false){const button=document.createElement('button');button.type='button';button.className=compact?'w-64 shrink-0 snap-start rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md':'rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md';const title=document.createElement('strong');title.className='block line-clamp-2 text-[15px] font-semibold leading-snug';title.textContent=item.title;const tags=document.createElement('span');tags.className='mt-3 flex flex-wrap gap-1.5';const m=item.minutes||5,t=item.type||'Any';[[item.level||'A2','tag level'],[(t==='Any'?'Any type':t)+(item.format?' · '+item.format:''),'tag'],['About '+m+' min','tag'],['~'+({5:400,10:900,15:1400}[m]||400)+' words','tag']].forEach(([text,cls])=>{const el=document.createElement('span');el.className=cls;el.textContent=text;tags.append(el)});button.append(title,tags);button.addEventListener('click',()=>openStory(item));return button}
+function openStory(item){document.getElementById('article-title').textContent=item.title;document.getElementById('article-level').textContent=item.level||'A2';document.getElementById('article-type').textContent=((item.type||'Any')==='Any'?'Any type':item.type)+(item.format?' · '+item.format:'');document.getElementById('article-time').textContent='About '+(item.minutes||5)+' min';document.getElementById('article-words').textContent='~'+({5:400,10:900,15:1400}[item.minutes||5])+' words';const body=document.getElementById('story-body');if(item.bodyHtml)body.innerHTML=item.bodyHtml;else{body.replaceChildren();const p=document.createElement('p');p.textContent=item.body||'';body.append(p)}document.querySelectorAll('.word').forEach(w=>w.onclick=()=>toggleWord(w));level=item.level||'A2';minutes=item.minutes||5;type=item.type||'Any';format=item.format||'';recorded.clear();review=false;storySaved=!!store.getItem('tw-story:'+item.title);hasGeneratedStory=true;closeAdjust();if(window.panelQuiz)panelQuiz.close();showSaved();renderWords();showPage('reader-page')}
+function renderStories(){const savedBox=document.getElementById('stories-list'),historyBox=document.getElementById('history-list');savedBox.replaceChildren();historyBox.replaceChildren();const saved=[];for(let i=0;i<store.length;i++){const key=store.key(i);if(key&&key.startsWith('tw-story:')){try{saved.push(JSON.parse(store.getItem(key)))}catch{}}}let history=[];try{history=JSON.parse(store.getItem('tw-story-history')||'[]')}catch{}document.getElementById('saved-story-count').textContent=saved.length?saved.length+' saved':'';document.getElementById('history-count').textContent=history.length?history.length+' recent':'';if(!saved.length){savedBox.innerHTML='<p class="rounded-lg border border-dashed border-gray-300 bg-white p-5 text-sm text-gray-500 sm:col-span-2 lg:col-span-3">No saved stories yet. Save a story while reading to keep it here.</p>'}else saved.forEach(item=>savedBox.append(makeStoryCard(item)));if(!history.length){historyBox.innerHTML='<p class="w-full rounded-lg border border-dashed border-gray-300 bg-white p-5 text-sm text-gray-500">Generated stories will appear here, even if you do not save them.</p>'}else history.forEach(item=>historyBox.append(makeStoryCard(item,true)))}
+function unsaveWord(word){if(window.panelQuiz)panelQuiz.close();if(typeof wq!=='undefined'&&wq){wq=null;renderWordQuiz()}savedWords.delete(word);recorded.delete(word);document.querySelectorAll('.word').forEach(w=>{if(w.textContent.toLowerCase()===word)w.classList.remove('marked')});persistWords();renderWords();renderAllWords()}
+function renderAllWords(){const box=document.getElementById('all-vocabulary');box.replaceChildren();if(typeof updateQuizButton==='function')updateQuizButton();if(!savedWords.size){box.innerHTML='<p class="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500 sm:col-span-2">No saved words yet. Tap words while reading a story to add them here.</p>';return}savedWords.forEach(word=>{const card=document.createElement('article');card.className='flex items-start justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4';const text=document.createElement('div');text.className='min-w-0';const h=document.createElement('h2');h.className='font-serif text-lg font-medium';h.textContent=word;const p=document.createElement('p');p.className='mt-1 text-sm text-gray-600';p.textContent=meanings[word]||'Saved from a story for review.';text.append(h,p);const del=document.createElement('button');del.type='button';del.className='shrink-0 rounded-full border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-gray-500 hover:text-gray-900';del.textContent='Unsave';del.setAttribute('aria-label','Unsave '+word);del.addEventListener('click',()=>unsaveWord(word));card.append(text,del);box.append(card)})}
+
+const quiz=[
+ {p:'Mia has a small dog. It sleeps beside her bed.',q:'Where does the dog sleep?',a:['Beside Mia’s bed','In the garden','At the shop'],c:0},
+ {p:'Tom usually takes the bus to work. Today, he missed it, so he walked.',q:'Why did Tom walk to work?',a:['He wanted exercise','He missed the bus','His work was closed'],c:1},
+ {p:'Although the café was crowded, Nina found a quiet corner to read.',q:'What does “although” tell you?',a:['The ideas contrast','One event happened later','Nina dislikes reading'],c:0},
+ {p:'The museum extended its evening hours for commuters, but attendance barely changed.',q:'What is most likely true?',a:['The museum became much busier','The new hours had little effect','Commuters stopped visiting'],c:1},
+ {p:'The proposal received a tepid response from the audience.',q:'What does “tepid” most nearly mean?',a:['Enthusiastic','Unenthusiastic','Angry'],c:1},
+ {p:'Her apology was impeccably phrased, yet conspicuously absent of contrition.',q:'What does this imply?',a:['It sounded polished but lacked real regret','She forgot how to apologize','Everyone accepted it'],c:0}
+];let qi=0,answers=[];const modal=document.getElementById('guide-modal');
+function showGuide(){document.getElementById('guide-body').classList.remove('hidden');document.getElementById('check-body').classList.add('hidden');document.getElementById('modal-title').textContent='Which level should I choose?';document.getElementById('modal-intro').textContent='Choose a level where reading feels easy and you know almost every word. Extensive reading works best when you can enjoy the story without stopping often.'}
+document.getElementById('open-guide').addEventListener('click',()=>{showGuide();modal.classList.remove('hidden');modal.classList.add('flex')});document.getElementById('close-modal').addEventListener('click',()=>{modal.classList.add('hidden');modal.classList.remove('flex')});
+function renderQuiz(){const item=quiz[qi];document.getElementById('question-count').textContent='Question '+(qi+1)+' of '+quiz.length;document.getElementById('question-progress').style.width=(qi/quiz.length*100)+'%';document.getElementById('question-passage').textContent=item.p;document.getElementById('question-title').textContent=item.q;const box=document.getElementById('answer-options');box.replaceChildren();item.a.forEach((answer,index)=>{const b=document.createElement('button');b.className='rounded-lg border border-gray-200 bg-white p-3 text-left text-xs hover:bg-gray-50';b.textContent=answer;if(answers[qi]===index)b.className='rounded-lg border-2 border-blue-500 bg-blue-50 p-3 text-left text-xs text-blue-900';b.addEventListener('click',()=>{answers[qi]=index;renderQuiz()});box.append(b)});document.getElementById('next-question').disabled=answers[qi]===undefined;document.getElementById('next-question').textContent=qi===quiz.length-1?'See result':'Next';document.getElementById('check-result').classList.add('hidden')}
+document.getElementById('start-check').addEventListener('click',()=>{qi=0;answers=[];document.getElementById('guide-body').classList.add('hidden');document.getElementById('check-body').classList.remove('hidden');document.getElementById('modal-title').textContent='Quick level check';document.getElementById('modal-intro').textContent='Choose the best answer for each short reading. It takes about a minute.';document.getElementById('question-actions').classList.remove('hidden');document.getElementById('question-passage').classList.remove('hidden');document.getElementById('question-title').classList.remove('hidden');document.getElementById('answer-options').classList.remove('hidden');document.getElementById('check-body').querySelector('.mb-4').classList.remove('hidden');renderQuiz()});
+document.getElementById('back-guide').addEventListener('click',showGuide);document.getElementById('next-question').addEventListener('click',()=>{if(answers[qi]===undefined)return;if(qi<quiz.length-1){qi++;renderQuiz();return}const score=answers.reduce((n,a,i)=>n+(a===quiz[i].c?1:0),0);const result=['A1','A2','B1','B2','C1','C2','C2'][score];document.getElementById('question-count').textContent='Check complete';document.getElementById('question-progress').style.width='100%';['question-passage','question-title','answer-options','question-actions'].forEach(id=>document.getElementById(id).classList.add('hidden'));document.getElementById('check-body').querySelector('.mb-4').classList.add('hidden');document.getElementById('result-level').textContent=result;document.getElementById('check-result').classList.remove('hidden');document.getElementById('use-level').onclick=()=>{level=result;settingsCustomized=true;updateSummary();modal.classList.add('hidden');modal.classList.remove('flex')}});
+
+// ---- 下一篇：快速調整設定（可同時改多項，也可都不改）
+const levels=['A1','A2','B1','B2','C1','C2'],lengths=[[5,'5 min'],[10,'10 min'],[15,'15 min']],types=['Any','Stories','Real life','Ideas','Practical'];
+let draft=null;
+function tagEl(text,extra=''){const t=document.createElement('span');t.className='tag '+extra;t.textContent=text;return t}
+function renderKeepTags(){const box=document.getElementById('keep-tags');box.replaceChildren(tagEl(level,'level'),tagEl(minutes+' min'),tagEl((type==='Any'?'Any type':type)+(format?' · '+format:'')))}
+function pillRow(label,options,current,original,onPick){const row=document.createElement('div');const head=document.createElement('div');head.className='mb-2 flex items-center gap-2 text-sm font-medium';head.textContent=label;if(String(current)!==String(original)){const d=document.createElement('span');d.className='changed-dot';d.textContent='Changed';head.append(d)}const group=document.createElement('div');group.className='flex flex-wrap gap-1.5';group.setAttribute('role','radiogroup');group.setAttribute('aria-label',label);options.forEach(([value,text])=>{const b=document.createElement('button');b.type='button';b.className='pill';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(String(value)===String(current)));b.textContent=text;b.addEventListener('click',()=>{onPick(value);renderAdjust()});group.append(b)});row.append(head,group);return row}
+function renderAdjust(){if(!draft)resetDraft();const rows=document.getElementById('adjust-rows');rows.replaceChildren(pillRow('Vocabulary level',levels.map(l=>[l,l]),draft.level,level,v=>draft.level=v),pillRow('Reading length',lengths,draft.minutes,minutes,v=>draft.minutes=Number(v)),pillRow('Text type',types.map(t=>[t,t]),draft.type,type,v=>{draft.type=v;draft.format=''}));const fm=formatMap[draft.type];if(fm)rows.append(pillRow('Format',[['','Any format'],...fm.map(f=>[f,f])],draft.format,draft.type===type?format:'',v=>draft.format=v));const n=['level','minutes','type','format'].filter(k=>String(draft[k])!==String({level,minutes,type,format}[k])).length;document.getElementById('adjust-summary').textContent=n?n+' setting'+(n>1?'s':'')+' changed':'No changes yet'}
+function resetDraft(){draft={level,minutes,type,format}}
+document.getElementById('toggle-adjust').addEventListener('click',e=>{const panel=document.getElementById('adjust-panel'),open=panel.classList.toggle('hidden')===false;e.currentTarget.setAttribute('aria-expanded',String(open));e.currentTarget.textContent=open?'Hide settings':'Change settings';if(open){resetDraft();renderAdjust();document.getElementById('next-topic').focus({preventScroll:true})}});
+document.getElementById('adjust-reset').addEventListener('click',()=>{resetDraft();document.getElementById('next-topic').value='';renderAdjust()});
+document.getElementById('adjust-generate').addEventListener('click',()=>{if(!draft)resetDraft();level=draft.level;minutes=draft.minutes;type=draft.type;format=draft.format;settingsCustomized=true;updateSummary();const t=document.getElementById('next-topic').value.trim();if(t)topic.value=t;else topic.value='A story similar to '+document.getElementById('article-title').textContent;document.getElementById('generate').click()});
+function closeAdjust(){const panel=document.getElementById('adjust-panel'),btn=document.getElementById('toggle-adjust');panel.classList.add('hidden');btn.setAttribute('aria-expanded','false');btn.textContent='Change settings';document.getElementById('next-topic').value='';draft=null;renderKeepTags()}
+
+// ---- 單字測驗：只用字典資料，不需再呼叫 LLM
+var wq=null;
+function updateQuizButton(){const n=savedWords.size,b=document.getElementById('word-quiz-start');b.disabled=n===0;b.textContent=n?'Quiz my words ('+n+')':'Quiz my words'}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function renderWordQuiz(){const box=document.getElementById('word-quiz');if(!wq){box.classList.add('hidden');document.getElementById('word-quiz-start').classList.remove('hidden');updateQuizButton();return}document.getElementById('word-quiz-start').classList.add('hidden');box.classList.remove('hidden');const fb=document.getElementById('wq-feedback'),next=document.getElementById('wq-next'),opts=document.getElementById('wq-options'),q=document.getElementById('wq-question');opts.replaceChildren();fb.classList.add('hidden');next.classList.add('hidden');if(wq.i>=wq.words.length){document.getElementById('wq-count').textContent='Done';q.textContent='You got '+wq.score+' of '+wq.words.length+' right.';next.textContent='Try again';next.classList.remove('hidden');return}const word=wq.words[wq.i],right=meanings[word]||'Saved from a story for review.';document.getElementById('wq-count').textContent='Word '+(wq.i+1)+' of '+wq.words.length;q.replaceChildren('What does ',Object.assign(document.createElement('strong'),{className:'font-serif text-base',textContent:word}),' mean?');const wrong=shuffle(Object.values(meanings).filter(m=>m!==right)).slice(0,2);shuffle([right,...wrong]).forEach(m=>{const b=document.createElement('button');b.type='button';b.className='quiz-opt';b.textContent=m;b.addEventListener('click',()=>{const ok=m===right;if(ok)wq.score++;opts.querySelectorAll('button').forEach(x=>{x.disabled=true;if(x.textContent===right)x.classList.add('right');else if(x===b)x.classList.add('wrong')});fb.textContent=ok?'Right.':'The answer is highlighted.';fb.classList.remove('hidden');next.textContent=wq.i===wq.words.length-1?'See result':'Next word';next.classList.remove('hidden')});opts.append(b)})}
+document.getElementById('word-quiz-start').addEventListener('click',()=>{wq={words:shuffle([...savedWords]),i:0,score:0};renderWordQuiz()});
+document.getElementById('wq-next').addEventListener('click',()=>{if(wq.i>=wq.words.length){wq={words:shuffle([...savedWords]),i:0,score:0}}else wq.i++;renderWordQuiz()});
+document.getElementById('wq-close').addEventListener('click',()=>{wq=null;renderWordQuiz()});
+// 閱讀頁單字面板的測驗：只考這篇故事點過的字（Reading / Review 模式都可用）
+var panelQuiz=(()=>{let st=null;const $=id=>document.getElementById('pq-'+id);
+function update(){const n=recorded.size;document.getElementById('pq-status').textContent=n?n+' word'+(n>1?'s':'')+' from this story':'Tap words in the story to quiz yourself on them.';if(st)return;$('start').disabled=n===0;$('start').textContent='Start quiz'}
+function render(){if(!st){$('box').classList.add('hidden');$('start').classList.remove('hidden');update();return}$('start').classList.add('hidden');$('box').classList.remove('hidden');const opts=$('options');opts.replaceChildren();$('feedback').classList.add('hidden');$('next').classList.add('hidden');if(st.i>=st.words.length){$('count').textContent='Done';$('question').textContent='You got '+st.score+' of '+st.words.length+' right.';$('next').textContent='Try again';$('next').classList.remove('hidden');return}const word=st.words[st.i],right=recorded.get(word)||meanings[word]||'Saved from this story for later review.';$('count').textContent='Word '+(st.i+1)+' of '+st.words.length;$('question').replaceChildren('What does ',Object.assign(document.createElement('strong'),{className:'font-serif text-base',textContent:word}),' mean?');const wrong=shuffle(Object.values(meanings).filter(m=>m!==right)).slice(0,2);shuffle([right,...wrong]).forEach(m=>{const b=document.createElement('button');b.type='button';b.className='quiz-opt';b.textContent=m;b.addEventListener('click',()=>{const ok=m===right;if(ok)st.score++;opts.querySelectorAll('button').forEach(x=>{x.disabled=true;if(x.textContent===right)x.classList.add('right');else if(x===b)x.classList.add('wrong')});$('feedback').textContent=ok?'Right.':'The answer is highlighted.';$('feedback').classList.remove('hidden');$('next').textContent=st.i===st.words.length-1?'See result':'Next word';$('next').classList.remove('hidden')});opts.append(b)})}
+const start=()=>{st={words:shuffle([...recorded.keys()]),i:0,score:0};render()};
+$('start').addEventListener('click',start);$('next').addEventListener('click',()=>{if(st.i>=st.words.length)start();else{st.i++;render()}});$('close').addEventListener('click',()=>{st=null;render()});
+return{update,close(){st=null;render()}}})();
+panelQuiz.update();
+window.addEventListener('scroll',()=>{if(document.getElementById('reader-page').classList.contains('active')){const max=document.documentElement.scrollHeight-innerHeight,p=max>0?Math.round(scrollY/max*100):0;document.getElementById('progress-bar').style.width=p+'%';document.getElementById('mobile-progress').textContent=p+'%'}});
+</script>
+</body>
+</html>
