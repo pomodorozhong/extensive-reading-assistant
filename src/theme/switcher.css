@@ -1,0 +1,54 @@
+/* Design-review switcher: clearly a mockup control, not part of the app's design. */
+.mockup-theme-switcher {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 4px;
+  border: 1px dashed #8a8f98;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  font: 12px/1 system-ui, -apple-system, sans-serif;
+  color: #3a3f47;
+}
+
+/* Above Story View's bottom bar on narrow screens. */
+
+.radix-themes:has(.story-page-with-bar) > .mockup-theme-switcher {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+.mockup-theme-tag {
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: #2f3440;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mockup-theme-label select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mockup-theme-key {
+  min-width: 18px;
+  padding: 2px 5px;
+  border: 1px solid #c7cbd1;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #f6f7f8;
+  font: 600 11px/1.2 ui-monospace, Menlo, monospace;
+  text-align: center;
+}

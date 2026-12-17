@@ -10,8 +10,9 @@ export const READING_FONT_LABELS: Record<ReadingFont, string> = {
 }
 
 export const READING_FONT_STACKS: Record<ReadingFont, string> = {
-  serif: "Georgia, 'Times New Roman', serif",
-  sans: 'system-ui, sans-serif',
+  // The mockup themes' reading and interface fonts, falling back to the earlier stacks.
+  serif: "var(--era-font-reading, Georgia, 'Times New Roman', serif)",
+  sans: 'var(--era-font-ui, system-ui, sans-serif)',
   mono: 'ui-monospace, Menlo, monospace',
 }
 

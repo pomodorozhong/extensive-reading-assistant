@@ -1,0 +1,135 @@
+/*
+ * Mockup theme tokens for the design review (see src/theme/themes.ts). Screens draw their colours,
+ * fonts, and corners from these names instead of hard-coded values, so switching the theme on <html>
+ * (data-era-theme) restyles them all. :root carries Meadow too, so the page looks right before the
+ * script runs.
+ *
+ * Colours
+ *   --era-accent        main buttons, current page, links
+ *   --era-accent-hover  pressed or hovered main buttons
+ *   --era-accent-soft   level tag and selected backgrounds
+ *   --era-accent-ink    text on --era-accent-soft
+ *   --era-marker        highlighter mark on a saved word
+ *   --era-page          page background
+ *   --era-panel         panels and cards
+ *   --era-panel-muted   quieter panels (exam card, empty states)
+ *   --era-line          panel borders and dividers
+ *   --era-line-soft     dividers inside a panel
+ *   --era-outline       outlined controls
+ *   --era-ink           headings and main text
+ *   --era-ink-soft      story text
+ *   --era-muted         secondary text
+ *   --era-tag, --era-tag-ink  neutral tags
+ * Fonts
+ *   --era-font-reading  story text and word headings
+ *   --era-font-heading  page and story titles
+ *   --era-font-ui       everything else
+ * Shapes
+ *   --era-radius-panel, --era-radius-control, --era-radius-tag, --era-shadow-panel
+ */
+
+:root,
+html[data-era-theme='meadow'] {
+  --era-accent: #1e6a57;
+  --era-accent-hover: #175545;
+  --era-accent-soft: #d9ece3;
+  --era-accent-ink: #134537;
+  --era-marker: #cdebdd;
+  --era-page: #f9faf9;
+  --era-panel: #ffffff;
+  --era-panel-muted: #edf0ee;
+  --era-line: #e1e5e3;
+  --era-line-soft: #edefee;
+  --era-outline: #c9cfcc;
+  --era-ink: #1a201e;
+  --era-ink-soft: #29302d;
+  --era-muted: #6a7470;
+  --era-tag: #e4e9e6;
+  --era-tag-ink: #29302d;
+  --era-font-reading: 'ERA Literata', Georgia, 'Times New Roman', serif;
+  --era-font-heading: 'ERA Literata', Georgia, 'Times New Roman', serif;
+  --era-font-ui: 'ERA Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --era-radius-panel: 16px;
+  --era-radius-control: 8px;
+  --era-radius-tag: 999px;
+  --era-shadow-panel: none;
+}
+
+html[data-era-theme='clay'] {
+  --era-accent: #a4502f;
+  --era-accent-hover: #8a4026;
+  --era-accent-soft: #f3dfd3;
+  --era-accent-ink: #6e3119;
+  --era-marker: #f6d9c5;
+  --era-page: #faf6f0;
+  --era-panel: #fffdf9;
+  --era-panel-muted: #f2ebe1;
+  --era-line: #e8dfd2;
+  --era-line-soft: #f1ebe2;
+  --era-outline: #d6cabb;
+  --era-ink: #2b231d;
+  --era-ink-soft: #3a302a;
+  --era-muted: #7a6d62;
+  --era-tag: #efe7db;
+  --era-tag-ink: #4a3f36;
+  --era-font-reading: 'ERA Source Serif', Georgia, 'Times New Roman', serif;
+  --era-font-heading: 'ERA Source Serif', Georgia, 'Times New Roman', serif;
+  --era-font-ui: 'ERA Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --era-radius-panel: 12px;
+  --era-radius-control: 10px;
+  --era-radius-tag: 8px;
+  --era-shadow-panel: 0 1px 2px rgb(74 52 34 / 0.06);
+}
+
+html[data-era-theme='harbor'] {
+  --era-accent: #2d4e7e;
+  --era-accent-hover: #233e66;
+  --era-accent-soft: #dce5f2;
+  --era-accent-ink: #1c3357;
+  --era-marker: #d3e0f3;
+  --era-page: #f4f6f9;
+  --era-panel: #ffffff;
+  --era-panel-muted: #e9eef4;
+  --era-line: #dce2e9;
+  --era-line-soft: #e9edf2;
+  --era-outline: #c5cdd8;
+  --era-ink: #1b2230;
+  --era-ink-soft: #283142;
+  --era-muted: #66707f;
+  --era-tag: #e6ebf1;
+  --era-tag-ink: #2e3747;
+  --era-font-reading: 'ERA Newsreader', Georgia, 'Times New Roman', serif;
+  --era-font-heading: 'ERA Newsreader', Georgia, 'Times New Roman', serif;
+  --era-font-ui: 'ERA Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --era-radius-panel: 22px;
+  --era-radius-control: 12px;
+  --era-radius-tag: 999px;
+  --era-shadow-panel: 0 2px 8px rgb(27 34 48 / 0.04);
+}
+
+/*
+ * Radix Themes reads its own variables, so the tokens are passed on to it: fonts, page and panel
+ * colours, and the accent's solid steps (its lighter steps come from the Radix scale chosen in
+ * themes.ts). Components given their own color prop, such as gray badges, keep that colour.
+ */
+html .radix-themes {
+  --default-font-family: var(--era-font-ui);
+  --heading-font-family: var(--era-font-heading);
+  --color-background: var(--era-page);
+  --color-panel-solid: var(--era-panel);
+  --color-panel-translucent: var(--era-panel);
+  --accent-8: color-mix(in srgb, var(--era-accent) 65%, white);
+  --accent-a8: color-mix(in srgb, var(--era-accent) 65%, transparent);
+  --accent-9: var(--era-accent);
+  --accent-10: var(--era-accent-hover);
+  --accent-11: var(--era-accent);
+  --accent-12: var(--era-accent-ink);
+  --accent-contrast: #ffffff;
+  --gray-12: var(--era-ink);
+  --gray-11: var(--era-muted);
+  color: var(--era-ink);
+}
+
+body {
+  background: var(--era-page);
+}
