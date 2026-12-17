@@ -1,8 +1,8 @@
 /*
  * Mockup theme tokens for the design review (see src/theme/themes.ts). Screens draw their colours,
  * fonts, and corners from these names instead of hard-coded values, so switching the theme on <html>
- * (data-era-theme) restyles them all. :root carries Meadow too, so the page looks right before the
- * script runs.
+ * (data-era-theme) restyles them all. The attribute is set only in prototype mode (?prototype=1)
+ * with Meadow, Clay, or Harbor chosen; without it none of these rules apply and the app looks as before.
  *
  * Colours
  *   --era-accent        main buttons, current page, links
@@ -28,7 +28,6 @@
  *   --era-radius-panel, --era-radius-control, --era-radius-tag, --era-shadow-panel
  */
 
-:root,
 html[data-era-theme='meadow'] {
   --era-accent: #1e6a57;
   --era-accent-hover: #175545;
@@ -112,7 +111,7 @@ html[data-era-theme='harbor'] {
  * colours, and the accent's solid steps (its lighter steps come from the Radix scale chosen in
  * themes.ts). Components given their own color prop, such as gray badges, keep that colour.
  */
-html .radix-themes {
+html[data-era-theme] .radix-themes {
   --default-font-family: var(--era-font-ui);
   --heading-font-family: var(--era-font-heading);
   --color-background: var(--era-page);
@@ -130,6 +129,6 @@ html .radix-themes {
   color: var(--era-ink);
 }
 
-body {
+html[data-era-theme] body {
   background: var(--era-page);
 }

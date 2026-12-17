@@ -1,19 +1,26 @@
 import { Theme } from '@radix-ui/themes'
 import { useEffect, useState, type ReactNode } from 'react'
 import './switcher.css'
-import { applyThemeId, findTheme, isTypingTarget, loadThemeId, MOCKUP_THEMES, nextThemeId, saveThemeId } from './themes'
+import { applyThemeId, CURRENT_RADIX, findTheme, isTypingTarget, loadThemeId, MOCKUP_THEMES, nextThemeId, saveThemeId } from './themes'
 
 /**
- * Design-review mockup: the Radix theme plus a set of named tokens that can be switched at runtime.
- * Press T to go to the next theme (Shift+T for the previous one), or use the small switcher in the
- * bottom-left corner. The choice is remembered on this device.
+ * The app's Radix theme. Outside prototype mode it is exactly the normal app's theme. In prototype
+ * mode (?prototype=1) it adds the design-review mockup: named themes that can be switched at runtime
+ * with T (Shift+T for the previous one) or the small switcher in the bottom-left corner.
  */
-export function MockupThemeRoot({ children }: { children: ReactNode }) {
-  const [themeId, setThemeId] = useState(() => {
-    const id = loadThemeId()
-    applyThemeId(id)
-    return id
-  })
+export function MockupThemeRoot({ prototype, children }: { prototype: boolean; children: ReactNode }) {
+  if (!prototype) {
+    return (
+      <Theme appearance="light" scaling="100%" {...CURRENT_RADIX}>
+        {children}
+      </Theme>
+    )
+  }
+  return <PrototypeThemeRoot>{children}</PrototypeThemeRoot>
+}
+
+function PrototypeThemeRoot({ children }: { children: ReactNode }) {
+  const [themeId, setThemeId] = useState(loadThemeId)
   const theme = findTheme(themeId)
 
   useEffect(() => {
@@ -42,7 +49,7 @@ export function MockupThemeRoot({ children }: { children: ReactNode }) {
           <select value={themeId} onChange={(event) => setThemeId(event.target.value)}>
             {MOCKUP_THEMES.map((option, index) => (
               <option key={option.id} value={option.id}>
-                {index + 1}. {option.name}
+                {index}. {option.name}
               </option>
             ))}
           </select>

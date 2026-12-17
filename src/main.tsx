@@ -6,14 +6,17 @@ import { LibraryUnavailable } from './components/LibraryUnavailable.tsx'
 import { LibraryUnavailableError, openIndexedDbStore } from './lib/indexeddb-store.ts'
 import { mergeOldTabSaves, setLibraryStore } from './lib/storage.ts'
 import { MockupThemeRoot } from './theme/MockupThemeRoot.tsx'
-import { applyThemeId, loadThemeId } from './theme/themes.ts'
+import { applyThemeId, isPrototypeMode, loadThemeId } from './theme/themes.ts'
 import '@radix-ui/themes/styles.css'
 import './theme/fonts.css'
 import './theme/tokens.css'
 import './index.css'
+import './theme/prototype.css'
 
-// The remembered mockup theme goes on <html> first, so the page does not flash Meadow while the library loads.
-applyThemeId(loadThemeId())
+// The design-review mockup themes appear only in prototype mode (?prototype=1); see doc/development.md.
+// Its remembered theme goes on <html> first, so the page does not flash another look while the library loads.
+const prototype = isPrototypeMode()
+if (prototype) applyThemeId(loadThemeId())
 
 // Pages read the library synchronously, so it is loaded (and moved from localStorage the first time)
 // before the first render.
@@ -32,7 +35,7 @@ try {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MockupThemeRoot>
+    <MockupThemeRoot prototype={prototype}>
       {libraryOpened ? (
         <HashRouter>
           <App />

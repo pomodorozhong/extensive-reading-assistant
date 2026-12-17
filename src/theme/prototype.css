@@ -1,0 +1,159 @@
+/*
+ * The mockup themes' restyle of the header and main screens. Every rule starts with
+ * html[data-era-theme], which is set only in prototype mode (?prototype=1) with Meadow, Clay, or
+ * Harbor chosen, so the normal app and the prototype's "Current" theme render exactly as before.
+ */
+
+html[data-era-theme] .app-shell,
+html[data-era-theme] .app-shell:has(.story-page) {
+  background: var(--era-page);
+}
+
+html[data-era-theme] .app-header {
+  background: color-mix(in srgb, var(--era-page) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--era-line);
+}
+
+html[data-era-theme] .brand .rt-Text {
+  font-family: var(--era-font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* As in 美幸's 2026-12 mockup: plain text links, the current page in dark text over an accent line. */
+html[data-era-theme] .nav-desktop > .rt-Flex {
+  gap: var(--space-3);
+}
+
+html[data-era-theme] .nav-desktop .rt-Button {
+  position: relative;
+  background: transparent;
+  color: var(--era-muted);
+  font-weight: 400;
+  padding-inline: var(--space-2);
+}
+
+html[data-era-theme] .nav-desktop .rt-Button:hover {
+  background: transparent;
+  color: var(--era-ink);
+}
+
+html[data-era-theme] .nav-desktop .rt-Button[aria-current='page'] {
+  color: var(--era-ink);
+  font-weight: 600;
+}
+
+html[data-era-theme] .nav-desktop .rt-Button[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--era-accent);
+}
+
+/* Story View: white panels with thin borders on a quiet page, in the theme's tokens. */
+html[data-era-theme] .story-panel {
+  border: 1px solid var(--era-line);
+  border-radius: var(--era-radius-panel);
+  background: var(--era-panel);
+  box-shadow: var(--era-shadow-panel);
+}
+
+html[data-era-theme] .story-title {
+  font-family: var(--era-font-heading);
+  font-weight: 500;
+  color: var(--era-ink);
+}
+
+html[data-era-theme] .reading-toolbar {
+  border-top-color: var(--era-line);
+  border-bottom-color: var(--era-line);
+}
+
+html[data-era-theme] .reading-toolbar .rt-Button,
+html[data-era-theme] .reading-toolbar .rt-SelectTrigger {
+  border-radius: var(--era-radius-control);
+}
+
+html[data-era-theme] .story-body {
+  color: var(--era-ink-soft);
+}
+
+/* A saved word: a highlighter mark across its lower half, as in 美幸's 2026-12 mockup. */
+html[data-era-theme] .story-word.unknown {
+  background: linear-gradient(transparent 58%, var(--era-marker) 58%) no-repeat;
+  box-shadow: none;
+}
+
+/* The word whose meaning is shown (Review mode) is underlined in the accent colour. */
+html[data-era-theme] .story-word.active {
+  box-shadow: inset 0 -2px 0 var(--era-accent);
+}
+
+html[data-era-theme] .vocab-status,
+html[data-era-theme] .vocab-exam {
+  border-top-color: var(--era-line-soft);
+}
+
+html[data-era-theme] .story-bottom {
+  border-top-color: var(--era-line);
+}
+
+/* My Stories, Vocabulary, Exam, Settings: cards, tags, page titles, main buttons, and links. */
+html[data-era-theme] .app-main .rt-Card {
+  --card-padding: var(--space-4);
+  --card-border-radius: var(--era-radius-panel);
+  --card-background-color: var(--era-panel);
+  box-shadow: var(--era-shadow-panel);
+}
+
+html[data-era-theme] .app-main .rt-Card.rt-variant-surface::after {
+  box-shadow: inset 0 0 0 1px var(--era-line);
+}
+
+@media (hover: hover) {
+  html[data-era-theme] .app-main a.rt-Card.rt-variant-surface:hover::after {
+    box-shadow: inset 0 0 0 1px var(--era-outline);
+  }
+}
+
+html[data-era-theme] .app-main .rt-Container > .rt-Heading:first-child,
+html[data-era-theme] .app-main .rt-Heading.rt-r-size-7 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+html[data-era-theme] .app-main .rt-Button.rt-variant-solid:not([data-accent-color]) {
+  font-weight: 600;
+}
+
+/* Story setting tags: rounded, neutral, with the level in the accent's light tint. */
+html[data-era-theme] .era-tag.rt-Badge {
+  border-radius: var(--era-radius-tag);
+  background: var(--era-tag);
+  color: var(--era-tag-ink);
+  font-weight: 500;
+}
+
+html[data-era-theme] .era-tag.era-tag-level.rt-Badge {
+  background: var(--era-accent-soft);
+  color: var(--era-accent-ink);
+}
+
+/* Plain links in page text, such as a saved word's story in Vocabulary, use the accent. */
+html[data-era-theme] .app-main a.rt-Text:not(.rt-Button) {
+  color: var(--era-accent);
+  text-decoration-color: color-mix(in srgb, var(--era-accent) 40%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+/* Saved words in Vocabulary read like the story: the word in the reading font. */
+html[data-era-theme] .vocab-word {
+  font-family: var(--era-font-reading);
+  font-weight: 500;
+}
