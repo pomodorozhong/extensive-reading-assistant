@@ -65,6 +65,15 @@ Panel text uses a small set of text styles modeled on SwiftUI's, defined at the 
 
 Story panels share one padding, `--panel-padding` (16 px, then 24 px from 640 px wide and 32 px from 1024 px), so panels side by side start their contents at the same height. It is set in pixels because Radix defines its `--space-*` values on its own root element, not on `:root`.
 
+## Mockup themes (design review)
+
+The `mockup/themes` branch adds a theme system for the design review with 美幸 and 啟平. It is a mockup to look at together in the running app, not a finished feature.
+
+- **Switching:** press **T** for the next theme and **Shift+T** for the previous one (ignored while typing in a text field or menu), or pick one in the small **Mockup** switcher in the bottom-left corner. The choice is kept in `localStorage` under `era.mockup.theme`.
+- **Themes:** **Meadow** follows 美幸's 2026-12 mockup (green `#1E6A57`, Literata and Instrument Sans); **Clay** (terracotta on warm cream, Source Serif 4 and Figtree) and **Harbor** (ink blue on misty paper, Newsreader and Nunito) are alternatives in the same spirit. They are listed in [`src/theme/themes.ts`](../src/theme/themes.ts) with their Radix Themes settings.
+- **Tokens:** the colour, font, and shape tokens (`--era-accent`, `--era-page`, `--era-font-reading`, `--era-radius-panel`, and so on) are defined per theme in [`src/theme/tokens.css`](../src/theme/tokens.css), which also passes them on to Radix Themes. Use these names instead of hard-coded colours.
+- **Fonts:** bundled from Fontsource ([`src/theme/fonts.css`](../src/theme/fonts.css), Latin subset only) rather than Google Fonts, because the Content Security Policy allows only the app's own origin; the service worker precaches the `.woff2` files, so offline reading keeps them.
+
 ## GitHub Pages
 
 This repo deploys the production build with GitHub Actions. Hash-based routes (`#/stories`, `#/settings`) work on Pages without extra rewrite rules. The Vite `base` path is set automatically from the repository name.
