@@ -32,13 +32,48 @@ test('moves a large localStorage library to IndexedDB, and word taps stay fast',
 
   await page.getByRole('link', { name: /Legacy story 7\b/ }).click()
   const word = page.locator('.story-word').getByText('fishermen', { exact: true }).first()
-  const started = Date.now()
-  await word.click()
+  await expect(word).toBeVisible()
+  // What a tap writes, recorded in the page: the IndexedDB records it puts and the localStorage keys
+  // it sets. A string, because the end-to-end tests are type-checked without the browser's types.
+  await page.evaluate(`(() => {
+    const writes = window.__writes = { records: [], localStorage: [] }
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      writes.records.push(this.name + ':' + (key ?? value.id ?? value.key))
+      return put.apply(this, arguments)
+    }
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      writes.localStorage.push(key)
+      return setItem.apply(this, arguments)
+    }
+  })()`)
+  // Timed inside the page, from the tap until the word shows as saved, so Playwright's own round
+  // trips and a busy CI machine's scheduling between them are not counted.
+  const elapsed = (await page.evaluate(`new Promise((resolve) => {
+    const button = [...document.querySelectorAll('.story-word')].find((element) => element.textContent === 'fishermen')
+    const observer = new MutationObserver(() => {
+      if (button.getAttribute('aria-pressed') !== 'true') return
+      observer.disconnect()
+      resolve(performance.now() - started)
+    })
+    observer.observe(button, { attributes: true, attributeFilter: ['aria-pressed'] })
+    const started = performance.now()
+    button.click()
+  })`)) as number
+  console.log(`word tap on a 400-story library: ${Math.round(elapsed)} ms in the page`)
   await expect(word).toHaveAttribute('aria-pressed', 'true')
-  const elapsed = Date.now() - started
-  console.log(`word tap on a 400-story library: ${elapsed} ms`)
-  // The time includes Playwright's own round trips, so the limit is loose: it catches a save that
-  // rewrites the whole library again, not a slow CI machine.
+  // The tap's meaning is saved with it once its lookup finishes; wait for that write too.
+  await expect.poll(() => page.evaluate('window.__writes.records.filter((r) => r.startsWith("stories:")).length')).toBe(2)
+  const writes = (await page.evaluate('window.__writes')) as { records: string[]; localStorage: string[] }
+  // The check that matters, and it does not depend on the machine's speed: a tap writes only the
+  // story it is in (its mark, then its meaning) and the saved word, never the other 399 stories or
+  // the library in localStorage.
+  expect(writes.records.filter((record) => record.startsWith('stories:'))).toEqual(['stories:legacy-7', 'stories:legacy-7'])
+  expect(writes.records.filter((record) => !record.startsWith('stories:') && !record.startsWith('vocabulary:'))).toEqual([])
+  expect(writes.localStorage.filter((key) => key === 'era.v1.stories' || key === 'era.v1.vocabulary')).toEqual([])
+  // A loose limit as well, for a tap that is slow for another reason, such as rendering the whole
+  // library again; typical times are well under a tenth of it.
   expect(elapsed).toBeLessThan(2000)
 
   await page.reload()
@@ -101,3 +136,4 @@ test('a story saved by a tab still on the version before the move appears after 
   await page.reload()
   await expect(page.getByRole('link', { name: /Written in an old tab/ })).toBeVisible()
 })
+
