@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const port = 4173
+// E2E_PORT lets two checkouts run the suite at once without testing each other's build.
+const port = Number(process.env.E2E_PORT) || 4173
 
 // Runs against the production build, so its Content Security Policy applies, as in #60.
 export default defineConfig({
