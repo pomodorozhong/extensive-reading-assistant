@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
 const WORDS = 'the harbor town woke slowly while fishermen mended their nets and children ran along the quiet stone pier'.split(' ')
@@ -137,3 +138,117 @@ test('a story saved by a tab still on the version before the move appears after 
   await expect(page.getByRole('link', { name: /Written in an old tab/ })).toBeVisible()
 })
 
+/**
+ * Makes `indexedDB.open` slow, as Safari's sometimes is: the open itself goes ahead
+ * (so a first start still creates the database), but its success reaches the app `delayMs` later, or
+ * never when `delayMs` is null. Loads are slowed until one open has been answered, or until the test
+ * sets `slow-open-done` in sessionStorage; later ones open normally.
+ * A string, because the end-to-end tests are type-checked without the browser's types.
+ */
+function slowIndexedDbOpen(delayMs: number | null) {
+  return `(() => {
+    if (sessionStorage.getItem('slow-open-done')) return
+    // On the prototype: WebKit can hand the page a different indexedDB object than this script saw.
+    const open = IDBFactory.prototype.open
+    window.__lateOpen = 'pending'
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args)
+      const handlers = {}
+      request.onsuccess = (event) => {
+        if (${delayMs} === null) return
+        setTimeout(() => {
+          window.__lateOpen = 'delivered'
+          sessionStorage.setItem('slow-open-done', 'yes')
+          handlers.success?.(event)
+        }, ${delayMs})
+      }
+      request.onerror = (event) => handlers.error?.(event)
+      return {
+        get result() { return request.result },
+        get error() { return request.error },
+        // An upgrade must run inside the open's own transaction, so it is not delayed.
+        set onupgradeneeded(handler) { request.onupgradeneeded = handler },
+        set onsuccess(handler) { handlers.success = handler },
+        set onerror(handler) { handlers.error = handler },
+      }
+    }
+  })()`
+}
+
+const MOVED_KEY = 'era.v1.library-in-indexeddb'
+
+/** Fakes the page's timers and stops them, so a test moves time on itself and a slow machine does not. */
+async function stopTime(page: Page) {
+  const now = Date.now()
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(now + 1_000)
+}
+
+test('a slow IndexedDB open, under the time limit, still opens the library', async ({ page }) => {
+  await page.goto('#/stories')
+  await page.getByRole('link', { name: /My New Friend/ }).click()
+  const puppy = page.locator('.story-word').getByText('puppy', { exact: true }).first()
+  await puppy.click()
+  await expect(puppy).toHaveAttribute('aria-pressed', 'true')
+
+  await stopTime(page)
+  await page.addInitScript(slowIndexedDbOpen(4_000))
+  await page.reload()
+  // Nothing renders while the library is opening, neither an empty library nor the error.
+  await expect(page.locator('#root')).toBeEmpty()
+  await page.clock.runFor(3_000)
+  await expect(page.locator('#root')).toBeEmpty()
+  await page.clock.runFor(1_100)
+  await expect(page.getByRole('heading', { level: 1, name: 'My New Friend' })).toBeVisible()
+  await expect(puppy).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate('window.__lateOpen')).toBe('delivered')
+})
+
+test('once the library has moved, an IndexedDB open that never finishes shows a message after 5 seconds', async ({ page, consoleErrors }) => {
+  await page.goto('#/stories')
+  await expect(page.getByRole('link', { name: /My New Friend/ })).toBeVisible()
+  expect(await page.evaluate((key) => localStorage.getItem(key), MOVED_KEY)).not.toBeNull()
+
+  await stopTime(page)
+  await page.addInitScript(slowIndexedDbOpen(null))
+  await page.reload()
+  await page.clock.runFor(4_000)
+  await expect(page.locator('#root')).toBeEmpty()
+  await page.clock.runFor(1_100)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your library could not be opened' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'My Stories' })).toHaveCount(0)
+  expect(consoleErrors.splice(0)).toEqual([expect.stringContaining('could not be opened')])
+
+  // Reload, the page's own button, opens the library once IndexedDB answers again.
+  await page.evaluate(() => sessionStorage.setItem('slow-open-done', 'yes'))
+  await page.getByRole('button', { name: 'Reload' }).click()
+  await expect(page.getByRole('link', { name: /My New Friend/ })).toBeVisible()
+})
+
+test('on a first start, an IndexedDB open that answers too late leaves the library in localStorage', async ({ page }) => {
+  await stopTime(page)
+  await page.addInitScript(slowIndexedDbOpen(6_000))
+  await page.goto('#/stories')
+  await page.clock.runFor(4_000)
+  await expect(page.locator('#root')).toBeEmpty()
+  // Past 5 seconds the app gives up on IndexedDB and starts on localStorage, as before #60.
+  await page.clock.runFor(1_100)
+  await page.getByRole('link', { name: /My New Friend/ }).click()
+  const puppy = page.locator('.story-word').getByText('puppy', { exact: true }).first()
+  await puppy.click()
+  await expect(puppy).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('era.v1.stories'))).toContain('puppy')
+
+  // The open that answers afterwards is closed: the library is not moved under the running app.
+  await page.clock.runFor(1_000)
+  await expect.poll(() => page.evaluate('window.__lateOpen')).toBe('delivered')
+  const after = await page.evaluate((key) => ({ stories: localStorage.getItem('era.v1.stories'), moved: localStorage.getItem(key) }), MOVED_KEY)
+  expect(after.stories).toContain('puppy')
+  expect(after.moved).toBeNull()
+
+  // The next start opens IndexedDB normally and moves the library, word mark and all.
+  await page.reload()
+  await expect(puppy).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('era.v1.stories'))).toBeNull()
+  expect(await page.evaluate((key) => localStorage.getItem(key), MOVED_KEY)).not.toBeNull()
+})
