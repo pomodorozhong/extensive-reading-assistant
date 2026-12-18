@@ -112,8 +112,9 @@ test('once the library has moved, a broken IndexedDB shows a message instead of 
   await page.goto('#/stories')
   await expect(page.getByRole('link', { name: /My New Friend/ })).toBeVisible()
   // After the first start, make IndexedDB fail as Safari sometimes does.
-  // A string, because the end-to-end tests are type-checked without the browser's types.
-  await page.addInitScript(`indexedDB.open = () => {
+  // A string, because the end-to-end tests are type-checked without the browser's types. On the
+  // prototype, because WebKit can hand the page a different indexedDB object than this script saw.
+  await page.addInitScript(`IDBFactory.prototype.open = () => {
     throw new DOMException('Connection to Indexed Database server lost.', 'UnknownError')
   }`)
   await page.reload()
