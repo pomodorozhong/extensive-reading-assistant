@@ -82,6 +82,15 @@ body {
   text-decoration: none;
 }
 
+.continue-reading {
+  margin-bottom: var(--space-5);
+}
+
+.new-story-continue {
+  width: min(640px, 100%);
+  margin-bottom: 0;
+}
+
 .card-link:focus-visible {
   outline: 2px solid var(--accent-9);
   outline-offset: 2px;
@@ -484,6 +493,18 @@ body {
   line-height: 1.85;
   white-space: pre-wrap;
   color: #1f2937;
+}
+
+/* Finished reading, and the next steps it offers, after the story's last line (#57). */
+.story-finish {
+  max-width: 66ch;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid #e5e7eb;
+}
+
+.story-finish-heading:focus {
+  outline: none;
 }
 
 .story-section-break {
