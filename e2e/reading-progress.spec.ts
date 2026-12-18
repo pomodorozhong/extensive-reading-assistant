@@ -49,6 +49,9 @@ test('resumes a story where the reader stopped, after a reload, a resize, and fr
   await expect(card.getByText('Not started', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /Continue reading/ })).toHaveCount(0)
   await card.click()
+  // The card's title is a level-1 heading too, so wait for the story's own words, not the heading,
+  // before measuring: the hash changes a moment before Story View renders.
+  await expect(marker(page, 'm')).toBeAttached()
   await expect(page.getByRole('heading', { level: 1, name: LONG_STORY.title })).toBeVisible()
 
   // Scroll so the 13th paragraph starts the screen, then wait for the position to be saved.
@@ -96,18 +99,23 @@ test('a Vocabulary link wins over the saved position, keeps it, and leads back t
   await page.goto(`#/stories/${LONG_STORY.id}`)
   await marker(page, 'x').scrollIntoViewIfNeeded()
   await expect.poll(async () => (await savedPosition(page))?.tokenIndex ?? 0).toBeGreaterThan(0)
-  const saved = await savedPosition(page)
 
+  // Closing the story saves a position still waiting to be saved, as after a late layout shift on a
+  // slow machine, so the saved position is read only once Vocabulary has replaced the story.
   await page.goto('#/vocabulary')
+  await expect(page.getByRole('heading', { level: 1, name: 'Vocabulary' })).toBeVisible()
+  const saved = await savedPosition(page)
   await page.getByRole('link', { name: 'Find fishermen in The Long Harbor Day' }).first().click()
   // The link goes to the first fishermen, in the first paragraph, not to the saved place.
   await expect(page.locator('.story-word:focus')).toHaveText('fishermen')
   await expect(page.locator('.story-word:focus')).toBeInViewport()
   await expect(marker(page, 'x')).not.toBeInViewport()
+  const scrolledFrom = await page.evaluate('window.scrollY')
   await page.mouse.wheel(0, 300)
-  await page.waitForTimeout(600)
-  expect(await savedPosition(page)).toEqual(saved)
+  await expect.poll(() => page.evaluate('window.scrollY')).toBeGreaterThan(scrolledFrom as number)
 
+  // Leaving would save a waiting position, so once back in Vocabulary the saved one must be unchanged.
   await page.getByRole('link', { name: 'Back to Vocabulary' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Vocabulary' })).toBeVisible()
+  expect(await savedPosition(page)).toEqual(saved)
 })
