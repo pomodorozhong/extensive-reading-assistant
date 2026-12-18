@@ -5,7 +5,7 @@ import {
 import { isDebugFixture } from './debug-fixtures.ts'
 import { sameDefinitionLevel } from './definition-level.ts'
 import { READING_MINUTE_OPTIONS } from './generation-options.ts'
-import type { ExamResult, Progress } from './progress.ts'
+import { isReadingPosition, type ExamResult, type Progress, type ReadingPosition } from './progress.ts'
 import { isReadingFont, normalizeReadingSize } from './reading-type.ts'
 import { STARTER_STORIES, isStarterStory } from './starter-stories.ts'
 import { normalizeWord } from './tokenize.ts'
@@ -15,12 +15,15 @@ import { reconcileVocabulary, type VocabularySource, type VocabularyWord } from 
  * A backup file (#56): the reader's library as one versioned JSON file, so it can move between
  * browsers, devices, and the installed app. Everything here is pure; storage.ts reads and writes.
  *
- * Add fields in a later version (reading state from #57, for example) by raising BACKUP_VERSION
- * and teaching parseBackup to read every older version. A file from a newer version is refused,
- * because this build cannot know what it would drop.
+ * Add fields in a later version by raising BACKUP_VERSION and teaching parseBackup to read every
+ * older version. A file from a newer version is refused, because this build cannot know what it
+ * would drop.
+ *
+ * Version 2 (#57) adds `progress.positions`, each story's reading position; a version 1 file has
+ * none, so its stories import with no position.
  */
 export const BACKUP_FORMAT = 'era-backup'
-export const BACKUP_VERSION = 1
+export const BACKUP_VERSION = 2
 const MAX_VOCABULARY_RESULTS = 30
 
 /** Everything a backup holds that lives in browser storage. */
@@ -204,15 +207,22 @@ function isResult(value: unknown): value is ExamResult {
 }
 
 function parseProgress(value: unknown): Progress {
-  if (value === undefined) return { read: [], readingResults: {}, vocabularyResults: [] }
+  if (value === undefined) return { read: [], readingResults: {}, vocabularyResults: [], positions: {} }
   if (!isRecord(value)) fail('The exam progress is malformed.')
   const read = value.read ?? []
   const readingResults = value.readingResults ?? {}
   const vocabularyResults = value.vocabularyResults ?? []
+  const positions = value.positions ?? {}
   if (!Array.isArray(read) || !read.every((id) => typeof id === 'string')) fail('The list of read stories is malformed.')
   if (!isRecord(readingResults) || !Object.values(readingResults).every(isResult)) fail('A story exam result is malformed.')
   if (!Array.isArray(vocabularyResults) || !vocabularyResults.every(isResult)) fail('A vocabulary exam result is malformed.')
-  return { read, readingResults: readingResults as Record<string, ExamResult>, vocabularyResults }
+  if (!isRecord(positions) || !Object.values(positions).every(isReadingPosition)) fail('A reading position is malformed.')
+  return {
+    read,
+    readingResults: readingResults as Record<string, ExamResult>,
+    vocabularyResults,
+    positions: positions as Record<string, ReadingPosition>,
+  }
 }
 
 function parseSettings(value: unknown, fallback: Settings): BackupSettings {
@@ -313,6 +323,10 @@ export type ImportSummary = {
   examResultsAdded: number
   /** Story exam results here that the backup replaces with a newer one. */
   examResultsUpdated: number
+  /** Reading positions for stories with none here. */
+  positionsAdded: number
+  /** Reading positions here that the backup replaces with a newer one. */
+  positionsUpdated: number
 }
 
 export type ImportPlan = { library: Library; summary: ImportSummary }
@@ -383,7 +397,9 @@ function resultId(result: ExamResult): string {
   return `${result.type}|${result.storyId}|${result.createdAt}|${result.score}/${result.total}`
 }
 
-type ProgressCounts = Pick<ImportSummary, 'readAdded' | 'examResultsAdded' | 'examResultsUpdated'>
+type ProgressCounts = Pick<
+  ImportSummary, 'readAdded' | 'examResultsAdded' | 'examResultsUpdated' | 'positionsAdded' | 'positionsUpdated'
+>
 
 function mergeProgress(current: Progress, backup: Progress): { progress: Progress } & ProgressCounts {
   const readAdded = backup.read.filter((id) => !current.read.includes(id))
@@ -404,11 +420,24 @@ function mergeProgress(current: Progress, backup: Progress): { progress: Progres
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .slice(-MAX_VOCABULARY_RESULTS)
   examResultsAdded += incoming.filter((result) => vocabularyResults.includes(result)).length
+  // The newer position per story wins, as the newer exam result does.
+  const positions = { ...current.positions }
+  let positionsAdded = 0
+  let positionsUpdated = 0
+  for (const [id, position] of Object.entries(backup.positions ?? {})) {
+    const mine = positions[id]
+    if (!mine) positionsAdded++
+    else if (position.savedAt > mine.savedAt) positionsUpdated++
+    else continue
+    positions[id] = position
+  }
   return {
-    progress: { read: [...current.read, ...readAdded], readingResults, vocabularyResults },
+    progress: { read: [...current.read, ...readAdded], readingResults, vocabularyResults, positions },
     readAdded: readAdded.length,
     examResultsAdded,
     examResultsUpdated,
+    positionsAdded,
+    positionsUpdated,
   }
 }
 
