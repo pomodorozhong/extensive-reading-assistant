@@ -25,14 +25,16 @@ export const test = base.extend<{ outsideRequests: string[]; consoleErrors: stri
   consoleErrors: [
     async ({ page, baseURL }, use) => {
       const errors: string[] = []
-      const origin = new URL(baseURL!).origin
+      const host = new URL(baseURL!).host
       page.on('console', (message) => {
         if (message.type() !== 'error') return
         const text = message.text()
         // WebKit logs a same-origin fetch that a reload or navigation cancels, such as a dictionary
         // shard still loading, as an access-control failure. Same-origin requests have no CORS
         // checks to fail, so this is not an error in the app.
-        if (text.startsWith(`Fetch API cannot load ${origin}/`) && text.endsWith(' due to access control checks.')) return
+        // Its text names the URL without the scheme, such as "/127.0.0.1:4173/dictionary/t.json due to
+        // access control checks.", so it is matched by the app's host.
+        if (text.includes(`${host}/`) && text.endsWith(' due to access control checks.')) return
         errors.push(text)
       })
       page.on('pageerror', (error) => errors.push(error.message))
