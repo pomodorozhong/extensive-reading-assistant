@@ -26,18 +26,18 @@ export const test = base.extend<{ outsideRequests: string[]; consoleErrors: stri
     async ({ page, baseURL }, use) => {
       const errors: string[] = []
       const host = new URL(baseURL!).host
+      // WebKit reports a same-origin fetch that a reload cancels, such as a dictionary shard still
+      // loading, as an access-control failure ("/127.0.0.1:4173/.../dictionary/t.json due to access
+      // control checks."), sometimes as a page error while the old page is torn down. The app
+      // catches every shard load, and same-origin requests have no CORS checks to fail, so this is
+      // not an error in the app.
+      const cancelledFetch = (text: string) => text.includes(`${host}/`) && text.endsWith(' due to access control checks.')
       page.on('console', (message) => {
-        if (message.type() !== 'error') return
-        const text = message.text()
-        // WebKit logs a same-origin fetch that a reload or navigation cancels, such as a dictionary
-        // shard still loading, as an access-control failure. Same-origin requests have no CORS
-        // checks to fail, so this is not an error in the app.
-        // Its text names the URL without the scheme, such as "/127.0.0.1:4173/dictionary/t.json due to
-        // access control checks.", so it is matched by the app's host.
-        if (text.includes(`${host}/`) && text.endsWith(' due to access control checks.')) return
-        errors.push(text)
+        if (message.type() === 'error' && !cancelledFetch(message.text())) errors.push(message.text())
       })
-      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('pageerror', (error) => {
+        if (!cancelledFetch(error.message)) errors.push(error.message)
+      })
       await use(errors)
       expect(errors, 'console errors').toEqual([])
     },
