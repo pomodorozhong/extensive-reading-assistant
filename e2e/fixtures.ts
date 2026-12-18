@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test'
+import { test as base, expect, type Page } from '@playwright/test'
 
 /**
  * Every test gets a fresh browser context, so its localStorage starts empty. The network is stubbed:
@@ -37,3 +37,49 @@ export const test = base.extend<{ outsideRequests: string[]; consoleErrors: stri
 })
 
 export { expect }
+
+export const GEMINI_ORIGIN = 'https://generativelanguage.googleapis.com'
+
+export type GeminiCall = { url: string; key: string | null; prompt: string }
+
+/**
+ * Answers the app's Gemini requests in this page with `reply` (a response body, or a status and
+ * body), so a story can be generated without a key or a connection. Page routes run before the
+ * context's catch-all above, so these requests never leave the machine. Returns the calls made.
+ */
+export async function stubGemini(
+  page: Page,
+  reply: (call: GeminiCall) => { status?: number; body: unknown },
+): Promise<GeminiCall[]> {
+  const calls: GeminiCall[] = []
+  await page.route(`${GEMINI_ORIGIN}/**`, async (route) => {
+    const request = route.request()
+    // The browser's CORS preflight; the real API answers it the same way.
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-allow-headers': 'content-type, x-goog-api-key',
+          'access-control-allow-methods': 'POST',
+        },
+      })
+    }
+    const body = request.postDataJSON() as { contents: Array<{ parts: Array<{ text: string }> }> }
+    const call = { url: request.url(), key: request.headers()['x-goog-api-key'] ?? null, prompt: body.contents[0].parts[0].text }
+    calls.push(call)
+    const { status = 200, body: response } = reply(call)
+    return route.fulfill({
+      status,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(response),
+    })
+  })
+  return calls
+}
+
+/** A Gemini response whose text is `text`, finished normally. */
+export function geminiText(text: string) {
+  return { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] }
+}
