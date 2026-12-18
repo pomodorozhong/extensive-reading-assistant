@@ -9,6 +9,12 @@ A small web app for extensive reading: set a CEFR level, generate a story at tha
 
 Stories, word marks, definitions, and Vocabulary are stored in this browser's IndexedDB, and settings in `localStorage`. There is no account or server; to keep a copy or move the library, use [Backup and restore](#backup-and-restore).
 
+## Resume and finish stories
+
+Story View remembers where the reader stopped in each story: the first word at the top of the screen, saved once scrolling pauses and when the page closes. Reopening the story, also after a reload, scrolls back to that word, and a new window width or browser zoom keeps the same word at the top. A new text size or font does not move it back yet. New Story and My Stories show **Continue reading** for the unfinished story read most recently, with how far into it the reader is, and My Stories shows each story as **Not started**, **In progress**, or **Finished**. Opening a story puts it in progress.
+
+After the story's last line, **Finished reading** marks the story finished and clears its position, so it opens at the top next time. It then offers **Start a new story** and, when the story has saved words, **Review in Vocabulary**. Taking a story's exam also marks it finished, as before. A link from Vocabulary to one use of a word goes to that word instead of the saved position, does not change the saved position, and shows **Back to Vocabulary** instead of **My Stories**. Stories read before this was added open at the top and show as not started, or as finished if their exam was taken.
+
 ## Starter stories
 
 My Stories always lists four **Starter stories**, one for each level from A1 to B2, below the reader's own stories, so anyone can read without a Gemini key: *My New Friend* (A1 diary), *My New Pen Pal* (A2 letters), *The Whispering Books* (B1 short story), and *The Ghost in My Pocket* (B2 reflective essay). Their cards in My Stories and their chips in Story View lead with a violet **Example** chip. They show whatever the key state and however many stories the reader has generated. The Gemini key dialog on New Story links to them with **Read a starter story** for readers not ready to add a key. The owner chose them from 32 Gemini drafts ([#27](https://github.com/pomodorozhong/extensive-reading-assistant/issues/27)); each is a 2-minute read (160–240 words) and keeps the request that produced it. Their text lives in `src/lib/starter-stories.ts`.
@@ -37,13 +43,13 @@ The exam button in Story View (**Take an exam** in the Vocabulary card on wide s
 
 With a Gemini key set, the results also offer **Comprehension questions** (`/stories/<id>/exam?kind=comprehension`): Gemini writes four multiple-choice questions about the story, each with a one-sentence explanation. If that request fails, the page says why and offers **Try again** and **Open Settings**.
 
-A finished story shows a **Read** badge in Story View and My Stories. After an exam, My Stories also shows the last score, and the Vocabulary card on wide screens links to it (**Last score: 3 of 4**). Choosing **Exam** again retakes it with new questions, and **Retake exam** on a saved result retakes the same kind of exam.
+A finished story shows a **Finished** badge in Story View and My Stories. After an exam, My Stories also shows the last score, and the Vocabulary card on wide screens links to it (**Last score: 3 of 4**). Choosing **Exam** again retakes it with new questions, and **Retake exam** on a saved result retakes the same kind of exam.
 
 The **Exam** tab quizzes word meanings. The reader chooses where the words come from, **Past stories** (words above A2 in My Stories that are not marked known) or **Vocabulary** (the words Vocabulary tracks), and 5 or 10 questions. Each question asks for the meaning of a word, every other one shown in its sentence from the story, with four definitions to choose from. Questions and wrong answers come from the bundled dictionary, so this exam needs no Gemini key. A source with too few words asks the reader to read or look up more first, and a short source gives a shorter quiz. Results offer **Retake exam** and practice on the missed words.
 
 To try the exams without reading or generating anything, turn on **Settings → Debugging → Add example words to Vocabulary**. It also turns on the fixture articles, and shows 18 harder words in them (B1–C2 articles, plus one in A2) as already marked unknown, so both question sources have enough words. The example words are not stored: turning the option off, or hiding the fixture articles, removes them, while words you unsave yourself stay known. Their definitions are not saved in Vocabulary until you tap them in the article; the Exam tab looks them up itself.
 
-Read state and exam results are kept in this browser (`localStorage`, `era.v1.progress`): the last reading result per story and the last 30 vocabulary exams.
+Reading state and exam results are kept in this browser (`localStorage`, `era.v1.progress`): finished stories, each story's reading position, the last reading result per story, and the last 30 vocabulary exams.
 
 ## Approximate vocabulary difficulty
 
@@ -116,15 +122,15 @@ When you export or import a backup, the app asks the browser to keep its storage
 
 ## Backup and restore
 
-**Settings → Backup → Export backup** downloads a JSON file (`extensive-reading-backup-<date>.json`) with your saved stories, word marks, definitions, Vocabulary (including words from removed stories), and exam progress. For a starter story it holds only your marks and definitions, since the text comes with the app. It also records your level, model, API base URL, reading size, and font, but never your Gemini key or the debugging switches, and importing does not change the settings already here.
+**Settings → Backup → Export backup** downloads a JSON file (`extensive-reading-backup-<date>.json`) with your saved stories, word marks, definitions, Vocabulary (including words from removed stories), reading positions, and exam progress. For a starter story it holds only your marks and definitions, since the text comes with the app. It also records your level, model, API base URL, reading size, and font, but never your Gemini key or the debugging switches, and importing does not change the settings already here.
 
 **Import backup** reads such a file and shows what it holds and what importing would change before anything is saved; **Cancel** leaves everything as it is. Importing never removes or replaces anything already here:
 
 - A story not here is added.
 - A story already here gains the backup's marks and definitions. A word known on one side and saved (unknown) on the other stays saved; a definition already here is kept.
 - A story whose ID is here but whose text differs keeps the text here and gains only marks and definitions for words it has none for. The summary counts these.
-- Read stories are combined, each story keeps its newer exam result (the summary counts replaced ones separately from added ones), and vocabulary exam results are merged by date, keeping the latest 30.
+- Finished stories are combined, each story keeps its newer reading position and its newer exam result (the summary counts replaced ones separately from added ones), and vocabulary exam results are merged by date, keeping the latest 30.
 
 A file that is not a backup, is malformed, or comes from a newer version of the app is refused with a message, and nothing changes. A story field the app does not know, or one with a value of the wrong type, is left out rather than saved. If saving the import fails, for example because browser storage is full, nothing changes either. Importing the same file twice adds nothing the second time.
 
-The file format is `{"format": "era-backup", "version": 1, …}`; `src/lib/backup.ts` builds, reads, and merges it, and `npm run test:backup` covers it.
+The file format is `{"format": "era-backup", "version": 2, …}`; version 2 added reading positions, and a version 1 file still imports, with none. `src/lib/backup.ts` builds, reads, and merges it, and `npm run test:backup` covers it.
