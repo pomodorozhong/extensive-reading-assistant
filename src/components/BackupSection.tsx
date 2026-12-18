@@ -33,10 +33,13 @@ function summaryLines(summary: ImportSummary): string[] {
       `${count(summary.storiesConflicting, 'story', 'stories')} here ${summary.storiesConflicting === 1 ? 'has' : 'have'} different text in the backup: the text here stays, with the backup’s marks and definitions added where it has none`,
     summary.removedSourcesAdded &&
       `${count(summary.removedSourcesAdded, 'Vocabulary entry', 'Vocabulary entries')} from removed stories added`,
-    summary.readAdded && `${count(summary.readAdded, 'story', 'stories')} marked read`,
+    summary.readAdded && `${count(summary.readAdded, 'story', 'stories')} marked finished`,
     summary.examResultsAdded && `${count(summary.examResultsAdded, 'exam result')} added`,
     summary.examResultsUpdated &&
       `${count(summary.examResultsUpdated, 'story exam result')} replaced by a newer one`,
+    summary.positionsAdded && `${count(summary.positionsAdded, 'reading position')} added`,
+    summary.positionsUpdated &&
+      `${count(summary.positionsUpdated, 'reading position')} replaced by a newer one`,
   ].filter((line): line is string => Boolean(line))
 }
 

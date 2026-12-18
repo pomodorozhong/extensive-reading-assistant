@@ -1,6 +1,7 @@
 import { Badge, Button, Card, Container, Flex, Heading, Text } from '@radix-ui/themes'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { ContinueReading, ReadingStatusBadge } from '../components/ReadingStatus'
 import { StoryChips } from '../components/StoryChips'
 import { isDebugFixture } from '../lib/debug-fixtures'
 import { loadProgress, type Progress } from '../lib/progress'
@@ -37,7 +38,7 @@ function StoryCard({ story, progress }: { story: Story; progress: Progress }) {
             </Flex>
           </div>
           <Flex gap="2" wrap="wrap" justify="end" className="story-card-badges">
-            {progress.read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
+            <ReadingStatusBadge progress={progress} storyId={story.id} />
             {progress.readingResults[story.id] && (
               <Badge size="2" color="gray" radius="full">
                 Exam {progress.readingResults[story.id].score}/{progress.readingResults[story.id].total}
@@ -71,6 +72,8 @@ export function MyStories() {
       <Text as="p" color="gray" mb="5">
         Saved stories stay on this device.
       </Text>
+
+      <ContinueReading progress={progress} stories={visible} className="continue-reading" />
 
       {stories.length === 0 ? (
         <Flex direction="column" gap="3" align="start">
