@@ -7,7 +7,16 @@ import { LibraryUnavailable } from './components/LibraryUnavailable.tsx'
 import { LibraryUnavailableError, openIndexedDbStore } from './lib/indexeddb-store.ts'
 import { mergeOldTabSaves, setLibraryStore } from './lib/storage.ts'
 import '@radix-ui/themes/styles.css'
+import './theme/fonts.css'
+import './theme/tokens.css'
 import './index.css'
+
+// Load the fonts before the first render: one that arrives later rewraps a story after it opened at the
+// reader's place, which moves the text and saves the wrong place. A slow connection waits a second at most.
+const fontsReady = Promise.race([
+  Promise.allSettled([document.fonts.load('1em Literata'), document.fonts.load("1em 'Instrument Sans'")]),
+  new Promise((resolve) => setTimeout(resolve, 1000)),
+])
 
 // Pages read the library synchronously, so it is loaded (and moved from localStorage the first time)
 // before the first render.
@@ -24,9 +33,11 @@ try {
   libraryOpened = false
 }
 
+await fontsReady
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Theme appearance="light" accentColor="blue" radius="medium" scaling="100%">
+    <Theme appearance="light" accentColor="jade" grayColor="sage" radius="full" scaling="100%">
       {libraryOpened ? (
         <HashRouter>
           <App />

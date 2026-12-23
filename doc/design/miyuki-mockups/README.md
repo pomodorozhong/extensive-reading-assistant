@@ -6,7 +6,7 @@ To try one, download its file and open it in a browser. Neither needs a Gemini k
 
 ## 2026-12: current reference
 
-[`2026-12-prototype.html`](2026-12-prototype.html), received on 2026-12-14. It replaces the 2026-11 mockup as the reference for the app's look. Nothing from it is implemented yet.
+[`2026-12-prototype.html`](2026-12-prototype.html), received on 2026-12-14. It replaces the 2026-11 mockup as the reference for the app's look. The app has its look (colours, fonts, rounded panels and tags, the header, and the highlighter mark on saved words); the page layouts and new features below are not implemented yet.
 
 ### Ignore: New Story
 
@@ -26,7 +26,7 @@ Ignore the **New Story** home screen (the topic search bar, the level, length, t
 
 - The app's Story View has an **Exam** button in the Vocabulary card and the bottom bar, which opens fill-in-the-blank questions on the story's words; the prototype has the Quiz card instead, which asks for meanings.
 - The app has an **Exam** tab in the header that quizzes word meanings from past stories or Vocabulary; the prototype has no Exam tab, and its Vocabulary page has **Quiz my words** instead.
-- The app marks a saved word with a grey fill and a dark underline, from the 2026-11 mockup, and the other screens keep the app's earlier style.
+- My Stories, Vocabulary, and Settings have the mockup's colours and fonts but keep the app's earlier layouts.
 - The app has no **Next story** card; the prototype's **Save story** button is not part of the app.
 - My Stories lists only saved stories; generated stories that were never saved are not kept.
 - The prototype's level check asks six multiple-choice questions about short passages, as in the 2026-11 mockup; the app's check asks which words the reader knows.
@@ -48,6 +48,6 @@ Ignore the **New Story** home screen and its **Advanced options** dialog. The te
 ### Differences from the current app
 
 - The app's Story View adds an **Exam** button to the Vocabulary card and the bottom bar, and in Review mode a tap also shows the word's meaning. The prototype's **Save story** button is not part of the app.
-- Only Story View has the prototype's look so far; the other screens keep the app's earlier style.
+- Only Story View follows the prototype's layout. The app's colours and fonts come from the 2026-12 mockup.
 - My Stories lists only saved stories; generated stories that were never saved are not kept.
 - The app's reading level check asks which words the reader knows. The prototype's check asks six multiple-choice questions about short passages instead.

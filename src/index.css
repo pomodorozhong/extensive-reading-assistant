@@ -61,8 +61,9 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--color-background);
-  border-bottom: 1px solid var(--gray-a5);
+  background: color-mix(in srgb, var(--era-page) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--era-line);
 }
 
 .app-header-inner {
@@ -74,6 +75,13 @@ body {
 .brand {
   color: inherit;
   text-decoration: none;
+}
+
+.brand .rt-Text {
+  font-family: var(--era-font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .card-link {
@@ -102,6 +110,44 @@ body {
 
 .nav-desktop {
   display: block;
+}
+
+/* As in 美幸's 2026-12 mockup: plain text links, the current page in dark text over an accent line. */
+.nav-desktop > .rt-Flex {
+  gap: 24px;
+}
+
+/* One box for every link: Radix gives the current page's button (soft) and the others (ghost) different ones. */
+.nav-desktop .rt-Button {
+  position: relative;
+  box-sizing: border-box;
+  height: var(--space-6);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--era-muted);
+  font-weight: 400;
+}
+
+.nav-desktop .rt-Button:hover {
+  background: transparent;
+  color: var(--era-ink);
+}
+
+.nav-desktop .rt-Button[aria-current='page'] {
+  color: var(--era-ink);
+  font-weight: 600;
+}
+
+.nav-desktop .rt-Button[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--era-accent);
 }
 
 .nav-menu-link[aria-current='page']:not([data-highlighted]) {
@@ -451,10 +497,7 @@ body {
   border: 0;
 }
 
-/* Story View follows 美幸's 2026-11 mockup: white panels with thin grey borders on a warm grey page. */
-.app-shell:has(.story-page) {
-  background: #f5f5f4;
-}
+/* Story View: white panels with thin borders on a quiet page. Its layout follows 美幸's 2026-11 mockup. */
 
 /* The same 16px gap above the panels as at their sides. */
 .app-main:has(.story-page) {
@@ -462,10 +505,10 @@ body {
 }
 
 .story-panel {
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  background: var(--color-panel-solid);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  border: 1px solid var(--era-line);
+  border-radius: var(--era-radius-panel);
+  background: var(--era-panel);
+  box-shadow: var(--era-shadow-panel);
 }
 
 .story-article {
@@ -473,17 +516,23 @@ body {
 }
 
 .story-title {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 400;
+  font-family: var(--era-font-heading);
+  font-weight: 500;
   letter-spacing: -0.01em;
+  color: var(--era-ink);
 }
 
 .reading-toolbar {
   flex-wrap: wrap;
   margin-top: var(--space-4);
   padding: var(--space-3) 0;
-  border-top: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
+  border-top: 1px solid var(--era-line);
+  border-bottom: 1px solid var(--era-line);
+}
+
+.reading-toolbar .rt-Button,
+.reading-toolbar .rt-SelectTrigger {
+  border-radius: var(--era-radius-control);
 }
 
 .story-body {
@@ -492,7 +541,7 @@ body {
   padding-top: var(--space-5);
   line-height: 1.85;
   white-space: pre-wrap;
-  color: #1f2937;
+  color: var(--era-ink-soft);
 }
 
 /* Finished reading, and the next steps it offers, after the story's last line (#57). */
@@ -500,7 +549,7 @@ body {
   max-width: 66ch;
   margin-top: var(--space-6);
   padding-top: var(--space-5);
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--era-line);
 }
 
 .story-finish-heading:focus {
@@ -537,10 +586,9 @@ body {
   background: var(--gray-a3);
 }
 
-/* A saved word: grey fill and a dark underline, as in the mockup. */
+/* A saved word: a highlighter mark across its lower half, as in 美幸's 2026-12 mockup. */
 .story-word.unknown {
-  background: #f0f1f2;
-  box-shadow: inset 0 -2px 0 #50555a;
+  background: linear-gradient(transparent 58%, var(--era-marker) 58%) no-repeat;
 }
 
 .story-word:focus-visible {
@@ -548,9 +596,9 @@ body {
   outline-offset: 1px;
 }
 
-/* The word whose meaning is shown (Review mode) is underlined in blue. */
+/* The word whose meaning is shown (Review mode) is underlined in the accent colour. */
 .story-word.active {
-  box-shadow: inset 0 -2px 0 var(--blue-9);
+  box-shadow: inset 0 -2px 0 var(--era-accent);
 }
 
 .gloss-action {
@@ -616,12 +664,12 @@ body {
 
 .vocab-status {
   padding-top: var(--space-3);
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--era-line-soft);
 }
 
 .vocab-exam {
   padding-top: var(--space-3);
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--era-line-soft);
 }
 
 .vocab-exam .rt-Button {
@@ -724,7 +772,7 @@ body {
   right: 0;
   bottom: 0;
   z-index: 10;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--era-line);
   background: var(--color-panel-solid);
 }
 
@@ -807,6 +855,64 @@ body {
 .app-main {
   flex: 1;
   padding: 24px 0 48px;
+}
+
+/* My Stories, Vocabulary, Exam, Settings: cards, tags, page titles, main buttons, and links. */
+.app-main .rt-Card {
+  --card-padding: var(--space-4);
+  --card-border-radius: var(--era-radius-panel);
+  --card-background-color: var(--era-panel);
+  box-shadow: var(--era-shadow-panel);
+}
+
+.app-main .rt-Card.rt-variant-surface::after {
+  box-shadow: inset 0 0 0 1px var(--era-line);
+}
+
+@media (hover: hover) {
+  .app-main a.rt-Card.rt-variant-surface:hover::after {
+    box-shadow: inset 0 0 0 1px var(--era-outline);
+  }
+}
+
+/* One weight for every heading, dialogs included, so a small title never looks heavier than the page's. */
+.rt-Heading {
+  font-weight: 500;
+}
+
+.app-main .rt-Container > .rt-Heading:first-child,
+.app-main .rt-Heading.rt-r-size-7 {
+  letter-spacing: -0.02em;
+}
+
+.app-main .rt-Button.rt-variant-solid[data-accent-color=''] {
+  font-weight: 600;
+}
+
+/* Story setting tags: rounded, neutral, with the level in the accent's light tint. */
+.era-tag.rt-Badge {
+  border-radius: var(--era-radius-tag);
+  background: var(--era-tag);
+  color: var(--era-tag-ink);
+  font-weight: 500;
+}
+
+.era-tag.era-tag-level.rt-Badge {
+  background: var(--era-accent-soft);
+  color: var(--era-accent-ink);
+}
+
+/* Plain links in page text, such as a saved word's story in Vocabulary, use the accent. */
+.app-main a.rt-Text:not(.rt-Button) {
+  color: var(--era-accent);
+  text-decoration-color: color-mix(in srgb, var(--era-accent) 40%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+/* Saved words in Vocabulary read like the story: the word in the reading font. */
+.vocab-word {
+  font-family: var(--era-font-reading);
+  font-weight: 500;
 }
 
 @media (max-width: 640px) {
@@ -1142,7 +1248,7 @@ body {
 
 .ob-story-text {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--era-font-reading);
   font-size: 1.05rem;
   line-height: 1.9;
 }
@@ -1163,7 +1269,8 @@ body {
 .ob-lookup-word {
   position: relative;
   border-radius: 4px;
-  text-decoration: underline dotted var(--accent-8);
+  /* The same highlighter mark as a saved word in Story View. */
+  background: linear-gradient(transparent 58%, var(--era-marker) 58%) no-repeat;
   animation: ob-lookup 0.4s ease-out 1.1s both;
 }
 
@@ -1431,8 +1538,8 @@ body {
 }
 
 @keyframes ob-lookup {
-  from { background: transparent; }
-  to { background: var(--amber-a5); }
+  from { background-size: 0 100%; }
+  to { background-size: 100% 100%; }
 }
 
 @keyframes ob-tap {

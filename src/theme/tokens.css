@@ -1,0 +1,86 @@
+/*
+ * The app's look, after 美幸's 2026-12 mockup: every colour, font, and corner that screens share has a
+ * name here. Use these names instead of hard-coded values, so a change here reaches every screen, and
+ * a dark look can later be added by giving the colours a second set of values.
+ *
+ * Colours
+ *   --era-accent        main buttons, current page, links
+ *   --era-accent-hover  pressed or hovered main buttons
+ *   --era-accent-soft   level tag and selected backgrounds
+ *   --era-accent-ink    text on --era-accent-soft
+ *   --era-marker        highlighter mark on a saved word
+ *   --era-page          page background
+ *   --era-panel         panels and cards
+ *   --era-panel-muted   quieter panels (exam card, empty states)
+ *   --era-line          panel borders and dividers
+ *   --era-line-soft     dividers inside a panel
+ *   --era-outline       outlined controls
+ *   --era-ink           headings and main text
+ *   --era-ink-soft      story text
+ *   --era-muted         secondary text
+ *   --era-tag, --era-tag-ink  neutral tags
+ * Fonts
+ *   --era-font-reading  story text and word headings
+ *   --era-font-heading  page and story titles
+ *   --era-font-ui       everything else
+ * Shapes
+ *   --era-radius-panel, --era-radius-control, --era-radius-tag, --era-shadow-panel
+ */
+
+:root {
+  --era-accent: #1e6a57;
+  --era-accent-hover: #175545;
+  --era-accent-soft: #d9ece3;
+  --era-accent-ink: #134537;
+  --era-marker: #cdebdd;
+  --era-page: #f9faf9;
+  --era-panel: #ffffff;
+  --era-panel-muted: #edf0ee;
+  --era-line: #e1e5e3;
+  --era-line-soft: #edefee;
+  --era-outline: #c9cfcc;
+  --era-ink: #1a201e;
+  --era-ink-soft: #29302d;
+  --era-muted: #5f6965;
+  --era-tag: #e4e9e6;
+  --era-tag-ink: #29302d;
+  --era-font-reading: 'Literata', Georgia, 'Times New Roman', serif;
+  --era-font-heading: 'Literata', Georgia, 'Times New Roman', serif;
+  --era-font-ui: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --era-radius-panel: 16px;
+  --era-radius-control: 8px;
+  --era-radius-tag: 999px;
+  --era-shadow-panel: none;
+}
+
+/*
+ * Radix Themes reads its own variables, so the tokens are passed on to it: fonts, page and panel
+ * colours, and the accent's solid steps (its lighter steps come from the Radix scale chosen in
+ * main.tsx). Components given their own color prop, such as gray badges, keep that colour. The
+ * doubled class outranks Radix's own rules on the same element.
+ */
+.radix-themes.radix-themes {
+  --default-font-family: var(--era-font-ui);
+  --heading-font-family: var(--era-font-heading);
+  --color-background: var(--era-page);
+  --color-panel-solid: var(--era-panel);
+  --color-panel-translucent: var(--era-panel);
+  --accent-8: color-mix(in srgb, var(--era-accent) 65%, white);
+  --accent-a8: color-mix(in srgb, var(--era-accent) 65%, transparent);
+  --accent-9: var(--era-accent);
+  --accent-10: var(--era-accent-hover);
+  --accent-11: var(--era-accent);
+  --accent-a11: var(--era-accent);
+  --accent-12: var(--era-accent-ink);
+  --accent-contrast: #ffffff;
+  --accent-indicator: var(--era-accent);
+  --accent-track: var(--era-accent);
+  --focus-8: var(--era-accent);
+  --gray-12: var(--era-ink);
+  --gray-11: var(--era-muted);
+  color: var(--era-ink);
+}
+
+body {
+  background: var(--era-page);
+}

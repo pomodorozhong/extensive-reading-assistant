@@ -61,6 +61,14 @@ To check it, run `npm run build && npm run preview` and watch the browser consol
 
 Saved words point back to their story by token position: each Vocabulary source stores a `tokenIndex` into the story's tokens from [`src/lib/tokenize.ts`](../src/lib/tokenize.ts), and Story View's word marks use the same positions. Changing how `tokenize` splits text shifts every stored position and breaks the links in existing data, so keep it as it is. To draw something new in a story, such as the `***` section breaks of the starter stories, handle it at render time in Story View instead of adding new token types.
 
+## Theme
+
+The app's look, called Meadow, follows 美幸's 2026-12 mockup: green `#1E6A57` on a cool white page, with Literata for headings and stories and Instrument Sans for everything else.
+
+- **Tokens:** every shared colour, font, and corner has a name in [`src/theme/tokens.css`](../src/theme/tokens.css), such as `--era-accent`, `--era-page`, `--era-font-reading`, and `--era-radius-panel`. Use these names in `src/index.css` instead of hard-coded values. The same file passes them on to Radix Themes, so Radix components follow them; the lighter accent and grey steps come from the Radix scales chosen in `src/main.tsx` (`jade` and `sage`).
+- **Fonts:** bundled from Fontsource ([`src/theme/fonts.css`](../src/theme/fonts.css), Latin subset only) rather than Google Fonts, because the Content Security Policy allows only the app's own origin. The service worker precaches the `.woff2` files, so they also work offline. `src/main.tsx` loads them before the first render, because a font that arrives later would rewrap a story and move the reader's place.
+- **Dark mode:** there is none; `src/main.tsx` fixes the Radix theme to `appearance="light"`. To add it, give the colour tokens a second set of values.
+
 ## Text styles and panel spacing
 
 Panel text uses a small set of text styles modeled on SwiftUI's, defined at the top of `src/index.css`: `text-title3`, `text-headline`, `text-body`, `text-callout`, `text-subheadline`, `text-footnote`, and `text-caption`, each with one size, weight, and line height, plus `text-secondary` for grey secondary text. Use these classes for new panel text instead of picking Radix `size` and `weight` props one by one, so the hierarchy reads the same on every screen. Story View's Vocabulary card is the first user; the other screens will move to them as they take on 美幸's look.
