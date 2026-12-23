@@ -78,6 +78,30 @@ test('resumes a story where the reader stopped, after a reload, a resize, and fr
   await expect(page.getByRole('link', { name: /The Long Harbor Day/ }).getByText('In progress', { exact: true })).toBeVisible()
 })
 
+test('resumes at the right place when the story font arrives late', async ({ page }) => {
+  // At this width the lines break in other places in the fallback font, so a late swap would move the text.
+  await page.setViewportSize({ width: 600, height: 800 })
+  await page.goto(`#/stories/${LONG_STORY.id}`)
+  await expect(marker(page, 'm')).toBeAttached()
+  await page.evaluate(`(() => {
+    const word = [...document.querySelectorAll('.story-word')].find((element) => element.textContent === 'Markv')
+    const header = document.querySelector('.app-header').getBoundingClientRect().bottom
+    window.scrollTo(0, window.scrollY + word.getBoundingClientRect().top - header)
+  })()`)
+  await expect.poll(async () => (await savedPosition(page))?.tokenIndex ?? 0).toBeGreaterThan(0)
+
+  // The fonts take a moment, as on a slow connection; the text must not move once the story shows.
+  await page.route('**/*.woff2', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await route.continue()
+  })
+  await page.reload()
+  await expect(marker(page, 'v')).toBeAttached()
+  await page.evaluate('document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 300)))')
+  expect(await page.evaluate(`document.fonts.check('18px Literata')`)).toBe(true)
+  await expectNearTop(page, 'v')
+})
+
 test('Finished reading marks the story finished and offers the next steps', async ({ page }) => {
   await page.goto(`#/stories/${LONG_STORY.id}`)
   await page.getByRole('button', { name: 'Finished reading' }).click()

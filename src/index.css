@@ -549,7 +549,7 @@ body {
   max-width: 66ch;
   margin-top: var(--space-6);
   padding-top: var(--space-5);
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--era-line);
 }
 
 .story-finish-heading:focus {

@@ -11,6 +11,13 @@ import './theme/fonts.css'
 import './theme/tokens.css'
 import './index.css'
 
+// Load the fonts before the first render: one that arrives later rewraps a story after it opened at the
+// reader's place, which moves the text and saves the wrong place. A slow connection waits a second at most.
+const fontsReady = Promise.race([
+  Promise.allSettled([document.fonts.load('1em Literata'), document.fonts.load("1em 'Instrument Sans'")]),
+  new Promise((resolve) => setTimeout(resolve, 1000)),
+])
+
 // Pages read the library synchronously, so it is loaded (and moved from localStorage the first time)
 // before the first render.
 let libraryOpened = true
@@ -25,6 +32,8 @@ try {
   console.error(error)
   libraryOpened = false
 }
+
+await fontsReady
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

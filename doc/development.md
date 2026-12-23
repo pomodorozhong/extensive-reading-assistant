@@ -66,7 +66,7 @@ Saved words point back to their story by token position: each Vocabulary source 
 The app's look, called Meadow, follows 美幸's 2026-12 mockup: green `#1E6A57` on a cool white page, with Literata for headings and stories and Instrument Sans for everything else.
 
 - **Tokens:** every shared colour, font, and corner has a name in [`src/theme/tokens.css`](../src/theme/tokens.css), such as `--era-accent`, `--era-page`, `--era-font-reading`, and `--era-radius-panel`. Use these names in `src/index.css` instead of hard-coded values. The same file passes them on to Radix Themes, so Radix components follow them; the lighter accent and grey steps come from the Radix scales chosen in `src/main.tsx` (`jade` and `sage`).
-- **Fonts:** bundled from Fontsource ([`src/theme/fonts.css`](../src/theme/fonts.css), Latin subset only) rather than Google Fonts, because the Content Security Policy allows only the app's own origin. The service worker precaches the `.woff2` files, so they also work offline.
+- **Fonts:** bundled from Fontsource ([`src/theme/fonts.css`](../src/theme/fonts.css), Latin subset only) rather than Google Fonts, because the Content Security Policy allows only the app's own origin. The service worker precaches the `.woff2` files, so they also work offline. `src/main.tsx` loads them before the first render, because a font that arrives later would rewrap a story and move the reader's place.
 - **Dark mode:** there is none; `src/main.tsx` fixes the Radix theme to `appearance="light"`. To add it, give the colour tokens a second set of values.
 
 ## Text styles and panel spacing
