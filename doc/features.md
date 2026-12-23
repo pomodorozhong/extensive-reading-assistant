@@ -77,7 +77,7 @@ An "i" button after **Vocabulary level**, on New Story and in Settings, opens a 
 
 Each story ends with the New Story bar on the green bottom edge of its card, under **Next story** on phones. It starts with the choices of the story just read: its topic, level, reading length, text type, tone, point of view, sentence variety, and model; a choice an older story does not record starts at its default. So **Generate New Story** makes another story like it in one click, and a chip or **Options** changes one setting first. The × in the bar clears the topic. Edits here do not change the New Story draft or Settings.
 
-With the same topic, the request also holds the story just read and asks for a clearly different one: new characters, situation, and ending, or another side of the topic for explanations and biographies. With a new topic, the last story is not sent.
+With the same topic, the request also holds the story just read and asks for a clearly different one: new characters, situation, and ending, or, for texts without a plot such as essays, biographies, and instructions, another side of the topic (another topic when none is set). With a new topic, the last story is not sent.
 
 While Gemini writes, darker ink fills the green edge from the left and **Cancel** stops the request and saves nothing; with reduced motion on, the edge is dark at once. Leaving the story also cancels it. The new story opens when it is ready. A missing key, being offline, a failed request, and full storage are handled as on New Story, with the message inside the green edge.
 

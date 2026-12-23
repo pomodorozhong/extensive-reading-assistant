@@ -182,12 +182,27 @@ const DIALOGUE_GUIDE = {
   some: 'Use dialogue only where it fits naturally.',
 } as const
 
+/** Text types outside the stories mode that still tell of invented people and events. */
+const INVENTED_EVENT_TYPES: readonly TextType[] = ['personal-narrative', 'diary', 'news-report']
+
+/** What must be new in the next text; an essay or a recipe has no characters or ending to change. */
+function newParts(textType: TextType | null, hasTopic: boolean): string {
+  if (!textType || TEXT_TYPE_INFO[textType].mode === 'stories' || INVENTED_EVENT_TYPES.includes(textType)) {
+    return 'new characters, a new situation, a new ending, and a new title'
+  }
+  return hasTopic
+    ? 'another side of the topic, different details and examples, and a new title'
+    : 'another topic and a new title'
+}
+
 /** Asks for something new on the same topic; without the text itself, Gemini tends to repeat its plot. */
-function differentFromPrevious(previous: { title: string; body: string }, factual: boolean): string[] {
+function differentFromPrevious(
+  previous: { title: string; body: string },
+  textType: TextType | null,
+  hasTopic: boolean,
+): string[] {
   return [
-    factual
-      ? 'The reader has just read the text between the PREVIOUS TEXT markers. Write a clearly different one: cover another side of the topic, with a new title. Do not continue, retell, or mention it.'
-      : 'The reader has just read the text between the PREVIOUS TEXT markers. Write a clearly different one: new characters, a new situation, a new ending, and a new title. Do not continue, retell, or mention it.',
+    `The reader has just read the text between the PREVIOUS TEXT markers. Write a clearly different one: ${newParts(textType, hasTopic)}. Do not continue, retell, or mention it.`,
     '--- PREVIOUS TEXT START ---',
     `${previous.title}\n\n${previous.body}`,
     '--- PREVIOUS TEXT END ---',
@@ -236,7 +251,7 @@ export async function generateStory(options: {
     ...(info?.factual
       ? ['Keep facts accurate; do not invent statistics, dates, or quotes. Explain each topic word in simple words the first time it appears.']
       : []),
-    ...(options.previousStory ? differentFromPrevious(options.previousStory, Boolean(info?.factual)) : []),
+    ...(options.previousStory ? differentFromPrevious(options.previousStory, textType, Boolean(topic?.trim())) : []),
     'Include a title on the first line.',
     ...(dialogue ? [DIALOGUE_GUIDE[dialogue]] : []),
     'No preamble, no notes, no word list — only the title and the text.',

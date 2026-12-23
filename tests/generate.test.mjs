@@ -508,6 +508,16 @@ test('a previous story asks for a different one, and is absent from an ordinary 
   await generateStory({ ...choices, textType: 'biography', previousStory, settings })
   assert.match(sent(), /another side of the topic/)
   assert.doesNotMatch(sent(), /new characters/)
+  // Neither can instructions; a diary can.
+  await generateStory({ ...choices, textType: 'instructions', previousStory, settings })
+  assert.match(sent(), /another side of the topic/)
+  assert.doesNotMatch(sent(), /new characters/)
+  await generateStory({ ...choices, textType: 'diary', previousStory, settings })
+  assert.match(sent(), /new characters/)
+  // With no topic there is no side of it to cover.
+  await generateStory({ ...choices, topic: '', textType: 'biography', previousStory, settings })
+  assert.match(sent(), /Write a clearly different one: another topic and a new title\./)
+  assert.doesNotMatch(sent(), /side of the topic/)
   await generateStory({ ...choices, settings })
   assert.doesNotMatch(sent(), /PREVIOUS TEXT/)
 })
