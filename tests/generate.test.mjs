@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test'
 import { checkGeminiEndpoint, GEMINI_API_BASE_URL } from '../src/lib/gemini-endpoint.ts'
 import { readFileSync } from 'node:fs'
 import { createGeneratedStory, generateStory, parseGeneratedStory } from '../src/lib/generate.ts'
-import { cleanTextType, DEFAULT_MODEL, generationNotes, initialGenerationChoices, lockedTextTypes, MAX_TOPIC_LENGTH, TEXT_TYPE_INFO, textTypeLevelRange, textTypesForLevel, TOPIC_EXAMPLES, TOPIC_IDEAS, topicExamples, topicIdeasForLevel } from '../src/lib/generation-options.ts'
+import { choicesFromStory, cleanTextType, DEFAULT_MODEL, generationNotes, initialGenerationChoices, lockedTextTypes, MAX_TOPIC_LENGTH, TEXT_TYPE_INFO, textTypeLevelRange, textTypesForLevel, TOPIC_EXAMPLES, TOPIC_IDEAS, topicExamples, topicIdeasForLevel } from '../src/lib/generation-options.ts'
 import { CEFR_LEVELS, TEXT_MODES, TEXT_TYPES } from '../src/types.ts'
 import { clearNewStoryDraft, loadNewStoryDraft, saveNewStoryDraft } from '../src/lib/new-story-draft.ts'
 import { DEFAULT_SETTINGS, getStory, loadSettings, loadStories, loadVocabulary, saveSettings, trySaveNewStory, upsertStory } from '../src/lib/storage.ts'
@@ -493,4 +493,30 @@ test('varied sentence length adds its prompt line only when chosen', async (t) =
     assert.equal(prompt.includes(`\n${line}\n`), variedSentences)
     assert.equal(result.generation.userPrompt, prompt)
   }
+})
+
+test('a previous story asks for a different one, and is absent from an ordinary request', async (t) => {
+  const requests = mockGemini(t)
+  const previousStory = { title: 'Rain in Tokyo', body: 'Mia lost her umbrella.' }
+  const sent = () => requests.at(-1).json.contents[0].parts[0].text
+  await generateStory({ ...choices, previousStory, settings })
+  assert.match(sent(), /new characters, a new situation, a new ending/)
+  assert.ok(sent().includes('Rain in Tokyo\n\nMia lost her umbrella.'))
+  // The app's own instructions stay last, after the quoted story.
+  assert.ok(sent().indexOf('PREVIOUS TEXT END') < sent().indexOf('Include a title on the first line.'))
+  // A factual text cannot have new characters, so it covers another side of its topic.
+  await generateStory({ ...choices, textType: 'biography', previousStory, settings })
+  assert.match(sent(), /another side of the topic/)
+  assert.doesNotMatch(sent(), /new characters/)
+  await generateStory({ ...choices, settings })
+  assert.doesNotMatch(sent(), /PREVIOUS TEXT/)
+})
+
+test('choices from a story repeat its own, and fall back to defaults where it records none', () => {
+  const base = { id: 's', title: 'T', body: 'B', level: 'A1', createdAt: '', wordMarks: {}, explanations: {} }
+  assert.deepEqual(choicesFromStory(base, settings), { ...initialGenerationChoices(settings), level: 'A1' })
+  const full = { level: 'B2', topic: 'A lost key', textType: 'fable', tone: 'funny', pointOfView: 'third', variedSentences: false, readingMinutes: 10 }
+  assert.deepEqual(choicesFromStory({ ...base, ...full, generation: { model: 'retired-model' } }, settings), { ...full, model: DEFAULT_MODEL })
+  // A text type no longer offered at the story's level is left out.
+  assert.equal(choicesFromStory({ ...base, textType: 'biography' }, settings).textType, null)
 })

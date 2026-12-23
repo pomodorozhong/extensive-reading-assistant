@@ -182,6 +182,18 @@ const DIALOGUE_GUIDE = {
   some: 'Use dialogue only where it fits naturally.',
 } as const
 
+/** Asks for something new on the same topic; without the text itself, Gemini tends to repeat its plot. */
+function differentFromPrevious(previous: { title: string; body: string }, factual: boolean): string[] {
+  return [
+    factual
+      ? 'The reader has just read the text between the PREVIOUS TEXT markers. Write a clearly different one: cover another side of the topic, with a new title. Do not continue, retell, or mention it.'
+      : 'The reader has just read the text between the PREVIOUS TEXT markers. Write a clearly different one: new characters, a new situation, a new ending, and a new title. Do not continue, retell, or mention it.',
+    '--- PREVIOUS TEXT START ---',
+    `${previous.title}\n\n${previous.body}`,
+    '--- PREVIOUS TEXT END ---',
+  ]
+}
+
 export async function generateStory(options: {
   level: CefrLevel
   topic?: string
@@ -191,6 +203,8 @@ export async function generateStory(options: {
   variedSentences?: boolean
   readingMinutes: ReadingMinutes
   model: GenerationModel
+  /** The story just read, when the next one must differ from it. */
+  previousStory?: { title: string; body: string }
   settings: Settings
   signal?: AbortSignal
 }): Promise<GenerateResult> {
@@ -222,6 +236,7 @@ export async function generateStory(options: {
     ...(info?.factual
       ? ['Keep facts accurate; do not invent statistics, dates, or quotes. Explain each topic word in simple words the first time it appears.']
       : []),
+    ...(options.previousStory ? differentFromPrevious(options.previousStory, Boolean(info?.factual)) : []),
     'Include a title on the first line.',
     ...(dialogue ? [DIALOGUE_GUIDE[dialogue]] : []),
     'No preamble, no notes, no word list — only the title and the text.',

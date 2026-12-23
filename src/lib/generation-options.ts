@@ -5,6 +5,7 @@ import {
   type PointOfView,
   type ReadingMinutes,
   type Settings,
+  type Story,
   type TextMode,
   type TextType,
   type Tone,
@@ -350,6 +351,24 @@ export function initialGenerationChoices(settings: Pick<Settings, 'cefrLevel' | 
     variedSentences: DEFAULT_VARIED_SENTENCES,
     readingMinutes: DEFAULT_READING_MINUTES,
     model: SUPPORTED_MODELS.find((model) => model.id === savedModel)?.id ?? DEFAULT_MODEL,
+  }
+}
+
+/**
+ * The choices a saved story was made with, for making another like it. A choice the story does not
+ * record, as in older stories, starts at its default.
+ */
+export function choicesFromStory(story: Story, settings: Pick<Settings, 'cefrLevel' | 'model'>): GenerationChoices {
+  const defaults = initialGenerationChoices(settings)
+  return {
+    level: story.level,
+    topic: (story.topic ?? '').slice(0, MAX_TOPIC_LENGTH),
+    textType: cleanTextType(story.textType, story.level),
+    tone: story.tone ?? null,
+    pointOfView: story.pointOfView ?? null,
+    variedSentences: story.variedSentences ?? defaults.variedSentences,
+    readingMinutes: story.readingMinutes ?? defaults.readingMinutes,
+    model: SUPPORTED_MODELS.find((model) => model.id === story.generation?.model)?.id ?? defaults.model,
   }
 }
 
