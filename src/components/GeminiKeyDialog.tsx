@@ -15,7 +15,7 @@ type GeminiKeyDialogProps = {
   returnFocusTo: RefObject<HTMLElement | null>
 }
 
-/** Asks for a Gemini key on New Story, saving it exactly as Settings does. */
+/** Asks for a Gemini key, saving it exactly as Settings does. */
 export function GeminiKeyDialog({ open, onOpenChange, onSaved, isOnline, returnFocusTo }: GeminiKeyDialogProps) {
   const [apiKey, setApiKey] = useState('')
   const [remember, setRemember] = useState(() => loadSettings().rememberApiKey)
@@ -32,7 +32,7 @@ export function GeminiKeyDialog({ open, onOpenChange, onSaved, isOnline, returnF
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
-    // Stop the submit from reaching the New Story form through the React tree.
+    // Stop the submit from reaching the page’s own form through the React tree.
     event.stopPropagation()
     const key = apiKey.trim()
     if (!key) {

@@ -11,7 +11,12 @@ export type StoryGeneration = ReturnType<typeof useStoryGeneration>
  * Generates a story from `choices`, saves it, and opens it. Asks for a key first when there is none,
  * and keeps a story that could not be saved, so its text is not lost.
  */
-export function useStoryGeneration({ choices, onSaved }: { choices: GenerationChoices; onSaved?: () => void }) {
+export function useStoryGeneration({ choices, previousStory, onSaved }: {
+  choices: GenerationChoices
+  /** The story just read, when the next one must differ from it. */
+  previousStory?: Story
+  onSaved?: () => void
+}) {
   const navigate = useNavigate()
   const hasKey = Boolean(loadSettings().apiKey.trim())
   const [error, setError] = useState<string | null>(null)
@@ -62,6 +67,7 @@ export function useStoryGeneration({ choices, onSaved }: { choices: GenerationCh
     const submitted = { ...choices }
     const result = await generateStory({
       ...submitted,
+      previousStory,
       // Read settings now: a key saved in the dialog is not in this render's copy.
       settings: loadSettings(),
       signal: controller.signal,
@@ -78,6 +84,14 @@ export function useStoryGeneration({ choices, onSaved }: { choices: GenerationCh
     }
 
     await saveAndOpen(createGeneratedStory(result, submitted))
+  }
+
+  function cancel() {
+    request.current?.abort()
+    request.current = null
+    setGenerating(false)
+    // The Cancel button disappears, so keep focus nearby.
+    generateButton.current?.focus({ preventScroll: true })
   }
 
   async function saveAndOpen(story: Story) {
@@ -112,6 +126,7 @@ export function useStoryGeneration({ choices, onSaved }: { choices: GenerationCh
     blocked: hasKey && !isOnline,
     submit,
     start,
+    cancel,
     saveAndOpen,
     copyUnsavedStory,
   }

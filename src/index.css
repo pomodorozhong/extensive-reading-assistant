@@ -556,6 +556,161 @@ body {
   outline: none;
 }
 
+/* The next story's bar: the green bottom edge of the story card, reaching its sides and bottom. */
+.next-story {
+  position: relative;
+  overflow: hidden;
+  margin: var(--space-6) calc(-1 * var(--panel-padding)) calc(-1 * var(--panel-padding));
+  padding: var(--space-5) var(--panel-padding);
+  border-radius: 0 0 calc(var(--era-radius-panel) - 1px) calc(var(--era-radius-panel) - 1px);
+  background: var(--era-accent);
+  color: #fff;
+}
+
+.next-story-form {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Darker ink fills the edge from the left while Gemini writes. How long that takes is unknown, so it
+   slows down and stops short of the end. */
+.next-story-ink {
+  position: absolute;
+  inset: 0;
+  background: var(--era-accent-ink);
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+
+.next-story[data-generating] .next-story-ink {
+  animation: next-story-ink 45s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes next-story-ink {
+  to { transform: scaleX(0.94); }
+}
+
+.next-story-title {
+  color: #fff;
+  padding-inline: var(--space-1);
+}
+
+/* The heading stays for screen readers where the button shows its full name. */
+@media (min-width: 641px) {
+  .next-story-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.next-story .new-story-notices,
+.next-story .new-story-topic,
+.next-story .new-story-chips,
+.next-story .new-story-chip-notice {
+  width: 100%;
+  margin-block: 0;
+}
+
+.next-story .new-story-notices:not(:empty) {
+  box-sizing: border-box;
+  border-radius: var(--radius-4);
+  background: var(--era-panel);
+  color: var(--era-ink);
+}
+
+.next-story .new-story-unsaved {
+  padding: var(--space-3);
+}
+
+.next-story .new-story-topic {
+  background: #fff;
+  color: var(--era-ink);
+  box-shadow: none;
+}
+
+.next-story .new-story-spark {
+  animation: none;
+}
+
+.new-story-clear {
+  margin: 0 var(--space-2) 0 0;
+}
+
+.next-story .new-story-chips {
+  padding-inline: var(--space-1);
+}
+
+.next-story .new-story-chip-list .rt-Button {
+  height: 32px;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-2);
+  background: rgb(255 255 255 / 15%);
+  color: #fff;
+}
+
+.next-story .new-story-chip-list .rt-Button:is(:hover, [data-state='open']):not(:disabled) {
+  background: rgb(255 255 255 / 25%);
+}
+
+.next-story .new-story-chip-list .story-chip-changed {
+  background: var(--era-accent-soft);
+  color: var(--era-accent-ink);
+}
+
+.next-story .new-story-chip-list .story-chip-changed:hover:not(:disabled) {
+  background: #fff;
+}
+
+.next-story :is(.new-story-chip-list, .new-story-more) .rt-Button:disabled {
+  opacity: 0.6;
+}
+
+.next-story :is(.new-story-more, .next-story-progress) .rt-Button {
+  color: #fff;
+  font-size: var(--font-size-2);
+  font-weight: 500;
+}
+
+.next-story :is(.new-story-more, .next-story-progress) .rt-Button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 15%);
+}
+
+.next-story :is(.new-story-chips, .next-story-progress) .rt-Button:focus-visible {
+  outline-color: #fff;
+}
+
+.next-story .new-story-chip-notice .rt-Text {
+  color: #ffdf9e;
+}
+
+.next-story-progress {
+  /* Clear of the bottom bar on narrow screens when scrolled into view. */
+  scroll-margin-bottom: 96px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding-inline: var(--space-2);
+}
+
+/* Empty until generating; it stays rendered so screen readers announce what is added to it. */
+.next-story:not([data-generating]) .next-story-progress {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-story[data-generating] .next-story-ink {
+    animation: none;
+    transform: none;
+  }
+}
+
 .story-section-break {
   display: block;
   margin-block: 1.6em;

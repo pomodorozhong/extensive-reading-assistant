@@ -1,6 +1,6 @@
 import { ChevronDownIcon, Cross2Icon, InfoCircledIcon } from '@radix-ui/react-icons'
 import { Button, Callout, Checkbox, DropdownMenu, Flex, Popover, SegmentedControl, Select, Text } from '@radix-ui/themes'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import {
   allowsPointOfView,
   generationNotes,
@@ -34,14 +34,20 @@ import { VocabularyLevelInfo } from './VocabularyLevelInfo'
 // The text type and point-of-view controls need a string value for "leave it to the model".
 const ANY = 'any'
 
+type MenuPosition = Pick<ComponentProps<typeof Popover.Content>, 'side' | 'collisionPadding'>
+
 type StoryChoiceChipsProps = {
   story: StoryChoices
   generating: boolean
+  /** Where the menus and Options open; the default is below, as Radix does. */
+  menuPosition?: MenuPosition
+  /** Which edge of the Options button its panel lines up with. */
+  optionsAlign?: ComponentProps<typeof Popover.Content>['align']
   className?: string
 }
 
 /** The row of choices under the topic bar: level, length, text type, changed options, and Options. */
-export function StoryChoiceChips({ story, generating, className }: StoryChoiceChipsProps) {
+export function StoryChoiceChips({ story, generating, menuPosition, optionsAlign, className }: StoryChoiceChipsProps) {
   const { choices, clearedTextType, updateChoices, changeLevel } = story
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [levelInfoOpen, setLevelInfoOpen] = useState(false)
@@ -87,7 +93,7 @@ export function StoryChoiceChips({ story, generating, className }: StoryChoiceCh
                 {choices.level} <ChevronDownIcon aria-hidden="true" />
               </Button>
             </DropdownMenu.Trigger>
-            <DropdownMenu.Content size="1">
+            <DropdownMenu.Content size="1" {...menuPosition}>
               <DropdownMenu.Label>Vocabulary level</DropdownMenu.Label>
               <DropdownMenu.RadioGroup value={choices.level} onValueChange={(value) => changeLevel(value as CefrLevel)}>
                 {CEFR_LEVELS.map((level) => (
@@ -106,7 +112,7 @@ export function StoryChoiceChips({ story, generating, className }: StoryChoiceCh
                 {choices.readingMinutes} min <ChevronDownIcon aria-hidden="true" />
               </Button>
             </DropdownMenu.Trigger>
-            <DropdownMenu.Content size="1">
+            <DropdownMenu.Content size="1" {...menuPosition}>
               <DropdownMenu.Label>Reading length</DropdownMenu.Label>
               <DropdownMenu.RadioGroup
                 value={String(choices.readingMinutes)}
@@ -134,7 +140,7 @@ export function StoryChoiceChips({ story, generating, className }: StoryChoiceCh
                 {textTypeInfo ? textTypeInfo.label : 'Any type'} <ChevronDownIcon aria-hidden="true" />
               </Button>
             </DropdownMenu.Trigger>
-            <DropdownMenu.Content size="1">
+            <DropdownMenu.Content size="1" {...menuPosition}>
               <DropdownMenu.RadioGroup
                 value={choices.textType ?? ANY}
                 onValueChange={(value) => updateChoices({ textType: value === ANY ? null : (value as TextType) })}
@@ -163,6 +169,7 @@ export function StoryChoiceChips({ story, generating, className }: StoryChoiceCh
               variant="soft"
               radius="full"
               size="1"
+              className="story-chip-changed"
               disabled={generating}
               aria-label={`${option.name}: ${option.label}. Remove`}
               onClick={() => updateChoices(option.reset)}
@@ -181,7 +188,7 @@ export function StoryChoiceChips({ story, generating, className }: StoryChoiceCh
                 Options
               </Button>
             </Popover.Trigger>
-            <Popover.Content className="new-story-options-panel" aria-label="Story options">
+            <Popover.Content {...menuPosition} align={optionsAlign} className="new-story-options-panel" aria-label="Story options">
               <Flex direction="column" gap="4">
                 <div role="group" aria-labelledby="new-story-tone-label">
                   <Text as="div" id="new-story-tone-label" size="2" weight="medium" mb="2">

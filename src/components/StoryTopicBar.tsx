@@ -1,5 +1,6 @@
-import { ArrowRightIcon } from '@radix-ui/react-icons'
-import { Button, TextField } from '@radix-ui/themes'
+import { ArrowRightIcon, Cross2Icon } from '@radix-ui/react-icons'
+import { Button, IconButton, TextField } from '@radix-ui/themes'
+import { useRef } from 'react'
 import { MAX_TOPIC_LENGTH } from '../lib/generation-options'
 import type { StoryGeneration } from './useStoryGeneration'
 
@@ -10,14 +11,18 @@ type StoryTopicBarProps = {
   /** The generate button's name; phones show only its arrow. */
   label: string
   generation: StoryGeneration
+  /** Shows a × that empties the topic, for a bar that starts filled in. */
+  clearable?: boolean
   className?: string
 }
 
 /** The topic field with the generate button at its right end. Goes inside a form that submits `generation`. */
-export function StoryTopicBar({ topic, onTopicChange, placeholder, label, generation, className }: StoryTopicBarProps) {
+export function StoryTopicBar({ topic, onTopicChange, placeholder, label, generation, clearable, className }: StoryTopicBarProps) {
   const { generating, generateButton, blocked, isOnline } = generation
+  const topicInput = useRef<HTMLInputElement>(null)
   return (
     <TextField.Root
+      ref={topicInput}
       size="3"
       radius="full"
       className={className ? `new-story-topic ${className}` : 'new-story-topic'}
@@ -46,6 +51,23 @@ export function StoryTopicBar({ topic, onTopicChange, placeholder, label, genera
         </svg>
       </TextField.Slot>
       <TextField.Slot side="right" className="new-story-generate-slot">
+        {clearable && topic && !generating && (
+          <IconButton
+            type="button"
+            variant="ghost"
+            color="gray"
+            radius="full"
+            size="2"
+            className="new-story-clear"
+            aria-label="Clear the topic"
+            onClick={() => {
+              onTopicChange('')
+              topicInput.current?.focus()
+            }}
+          >
+            <Cross2Icon aria-hidden="true" />
+          </IconButton>
+        )}
         {/* aria-disabled keeps the button focusable so keyboard and screen-reader users reach the
             reason it is unavailable; submitting ignores it. disabled={false} stops loading from
             disabling it, which would drop focus during generation. */}

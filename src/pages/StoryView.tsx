@@ -19,6 +19,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ExamButton } from '../components/ExamButton'
+import { NextStoryBar } from '../components/NextStoryBar'
 import { StoryChips } from '../components/StoryChips'
 import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
@@ -768,6 +769,7 @@ function StoryReader({ id }: { id: string | undefined }) {
                 </Button>
               )}
             </section>
+            <NextStoryBar story={story} />
           </article>
           {/* The chips above the title show the main choices, so the full record is a debugging aid.
               A fixture's topic only labels it as debug content; it was not generated. */}
