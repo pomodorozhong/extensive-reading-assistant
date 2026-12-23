@@ -16,6 +16,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { GeminiKeyDialog } from '../components/GeminiKeyDialog'
+import { ContinueReading } from '../components/ReadingStatus'
 import { useTypingPlaceholder } from '../components/useTypingPlaceholder'
 import { VocabularyLevelInfo } from '../components/VocabularyLevelInfo'
 import { createGeneratedStory, generateStory } from '../lib/generate'
@@ -41,7 +42,8 @@ import {
   type TopicIdea,
 } from '../lib/generation-options'
 import { clearNewStoryDraft, loadNewStoryDraft, saveNewStoryDraft } from '../lib/new-story-draft'
-import { loadSettings, trySaveNewStory } from '../lib/storage'
+import { loadProgress } from '../lib/progress'
+import { loadSettings, loadVisibleStories, trySaveNewStory } from '../lib/storage'
 import {
   CEFR_LEVELS,
   POINTS_OF_VIEW,
@@ -78,6 +80,9 @@ export function NewStory() {
   const [error, setError] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const [unsavedStory, setUnsavedStory] = useState<Story | null>(null)
+  // Read once: this page re-renders as its placeholder types, and nothing here changes them.
+  const [progress] = useState(loadProgress)
+  const [visibleStories] = useState(loadVisibleStories)
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null)
   const [keyDialogOpen, setKeyDialogOpen] = useState(false)
   const [ideaRow, setIdeaRow] = useState(0)
@@ -242,6 +247,8 @@ export function NewStory() {
         <Heading as="h1" size={{ initial: '7', sm: '8' }} className="new-story-heading home-rise">
           What would you like to read?
         </Heading>
+
+        <ContinueReading progress={progress} stories={visibleStories} className="continue-reading new-story-continue" />
 
         {/* Live regions stay mounted so screen readers announce content added to them. */}
         <div role="status" className="new-story-notices">
