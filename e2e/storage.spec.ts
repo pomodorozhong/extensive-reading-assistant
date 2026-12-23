@@ -155,14 +155,18 @@ function slowIndexedDbOpen(delayMs: number | null) {
     IDBFactory.prototype.open = function (...args) {
       const request = open.apply(this, args)
       const handlers = {}
-      request.onsuccess = (event) => {
-        if (${delayMs} === null) return
-        setTimeout(() => {
-          window.__lateOpen = 'delivered'
-          sessionStorage.setItem('slow-open-done', 'yes')
-          handlers.success?.(event)
-        }, ${delayMs})
+      // The delay counts from this call, like the app's own time limit, not from the real answer: that one
+      // takes real time, so it can come after the test has already moved its fake clock.
+      let answer = null
+      let due = false
+      const deliver = () => {
+        if (!answer || !due) return
+        window.__lateOpen = 'delivered'
+        sessionStorage.setItem('slow-open-done', 'yes')
+        handlers.success?.(answer)
       }
+      if (${delayMs} !== null) setTimeout(() => { due = true; deliver() }, ${delayMs})
+      request.onsuccess = (event) => { answer = event; deliver() }
       request.onerror = (event) => handlers.error?.(event)
       return {
         get result() { return request.result },
