@@ -30,6 +30,29 @@ test('opens a starter story without a Gemini key', async ({ page }) => {
   await expect(page.locator('.story-word').first()).toBeVisible()
 })
 
+test('on a phone, punctuation stays on the line of the word it touches', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await openStarter(page, 'My New Friend')
+  // A string, because the end-to-end tests are type-checked without the browser's types.
+  const strays = await page.evaluate(`(() => {
+    const strays = []
+    for (const word of document.querySelectorAll('.story-word')) {
+      const next = document.createTreeWalker(document.querySelector('.story-body'), NodeFilter.SHOW_TEXT)
+      next.currentNode = word.lastChild
+      const text = next.nextNode()
+      if (!text || !/^[.,!?]/.test(text.data)) continue
+      const range = document.createRange()
+      range.setStart(text, 0)
+      range.setEnd(text, 1)
+      const mark = range.getBoundingClientRect()
+      const box = word.getBoundingClientRect()
+      if (mark.top > box.bottom || mark.left < box.left) strays.push(word.textContent + text.data[0])
+    }
+    return strays
+  })()`)
+  expect(strays).toEqual([])
+})
+
 test('saves a word, shows its meaning, and keeps it after a reload', async ({ page }) => {
   await openStarter(page, 'My New Friend')
   const vocabulary = page.getByRole('complementary', { name: 'Vocabulary' })

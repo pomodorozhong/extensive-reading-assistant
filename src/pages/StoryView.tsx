@@ -36,7 +36,7 @@ import {
 import type { ReadingFont } from '../lib/reading-type'
 import { getStory, loadSettings, saveSettings, updateExplanations, updateWordExplanation, updateWordMark } from '../lib/storage'
 import { explanationsNeedRefresh, explanationText, refreshExplanations } from '../lib/explanations'
-import { splitSectionBreaks, tokenize } from '../lib/tokenize'
+import { splitSectionBreaks, splitTouchingPunctuation, tokenize } from '../lib/tokenize'
 import type { Story, WordMark } from '../types'
 
 // Wide enough for the story and the Vocabulary card beside it; narrower screens use the bottom bar instead.
@@ -138,6 +138,11 @@ function StoryReader({ id }: { id: string | undefined }) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const tokens = useMemo(() => tokenize(story?.body ?? ''), [story?.body])
+  // Punctuation touching a word is drawn with it, so a line never starts with a comma or ends with an opening quote.
+  const punctuation = useMemo(
+    () => tokens.map((token, index) => (token.type === 'word' ? null : splitTouchingPunctuation(token.value, index > 0, index < tokens.length - 1))),
+    [tokens],
+  )
   const wordIndices = useMemo(() => tokens.flatMap((token, index) => (token.type === 'word' ? [index] : [])), [tokens])
   // A link from Vocabulary to one use of a word (?word=) wins over the saved position (#57).
   const linkedWord = /^\d+$/.test(searchParams.get('word') ?? '') && tokens[Number(searchParams.get('word'))]?.type === 'word'
@@ -689,7 +694,7 @@ function StoryReader({ id }: { id: string | undefined }) {
             >
               {tokens.map((token, index) => {
                 if (token.type !== 'word') {
-                  const parts = splitSectionBreaks(token.value, index === 0, index === tokens.length - 1)
+                  const parts = splitSectionBreaks(punctuation[index]!.middle, index === 0, index === tokens.length - 1)
                   return (
                     <span key={`other-${index}`}>
                       {parts.map((part, partIndex) => (
@@ -709,25 +714,28 @@ function StoryReader({ id }: { id: string | undefined }) {
                   .join(' ')
 
                 return (
-                  <button
-                    key={`word-${index}`}
-                    type="button"
-                    id={`word-${index}`}
-                    className={className}
-                    onClick={() => tapWord(token.key, index)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape' && isActive) {
-                        event.preventDefault()
-                        closeMeaning()
-                      }
-                    }}
-                    aria-pressed={saved}
-                    aria-describedby={index === 0 ? 'story-word-hint' : undefined}
-                    aria-expanded={reviewMode ? isActive : undefined}
-                    aria-controls={isActive ? 'word-dictionary' : undefined}
-                  >
-                    {token.value}
-                  </button>
+                  <span key={`word-${index}`} className="story-word-group">
+                    {punctuation[index - 1]?.after}
+                    <button
+                      type="button"
+                      id={`word-${index}`}
+                      className={className}
+                      onClick={() => tapWord(token.key, index)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && isActive) {
+                          event.preventDefault()
+                          closeMeaning()
+                        }
+                      }}
+                      aria-pressed={saved}
+                      aria-describedby={index === 0 ? 'story-word-hint' : undefined}
+                      aria-expanded={reviewMode ? isActive : undefined}
+                      aria-controls={isActive ? 'word-dictionary' : undefined}
+                    >
+                      {token.value}
+                    </button>
+                    {punctuation[index + 1]?.before}
+                  </span>
                 )
               })}
             </div>

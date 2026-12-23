@@ -59,3 +59,15 @@ export function splitSectionBreaks(text: string, atStart = false, atEnd = false)
   if (atEnd) parts[parts.length - 1] = parts[parts.length - 1].replace(/\n$/u, '')
   return parts
 }
+
+/**
+ * Split the text between two words into the punctuation touching the word before it, the rest, and the
+ * punctuation touching the word after it, so Story View can keep a word and its punctuation on one line.
+ * Text with no space at all, such as a hyphen, goes with the word before it. Tokens stay as they are.
+ */
+export function splitTouchingPunctuation(text: string, hasWordBefore: boolean, hasWordAfter: boolean) {
+  const before = hasWordBefore ? /^\S*/u.exec(text)![0] : ''
+  const rest = text.slice(before.length)
+  const after = hasWordAfter ? /\S*$/u.exec(rest)![0] : ''
+  return { before, middle: rest.slice(0, rest.length - after.length), after }
+}
