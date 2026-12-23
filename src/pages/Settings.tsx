@@ -38,6 +38,7 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
   const [searchParams] = useSearchParams()
   const fromNewStory = searchParams.get('from') === 'new-story'
+  const fromStoryId = searchParams.get('from') === 'story' ? searchParams.get('story') : null
   const installState = useSyncExternalStore(
     subscribePwaInstall,
     getPwaInstallSnapshot,
@@ -95,6 +96,13 @@ export function SettingsPage() {
         <Button asChild variant="soft" mb="4">
           <RouterLink to="/new">
             <ArrowLeftIcon aria-hidden="true" /> Back to New Story
+          </RouterLink>
+        </Button>
+      )}
+      {fromStoryId && (
+        <Button asChild variant="soft" mb="4">
+          <RouterLink to={`/stories/${encodeURIComponent(fromStoryId)}`}>
+            <ArrowLeftIcon aria-hidden="true" /> Back to story
           </RouterLink>
         </Button>
       )}

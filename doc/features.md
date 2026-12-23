@@ -73,6 +73,14 @@ New Story is a near-empty home screen: the heading **What would you like to read
 
 An "i" button after **Vocabulary level**, on New Story and in Settings, opens a dialog that describes each level A1–C2 in plain language, suggests choosing the level where reading feels easy, and links to the in-app reading level check.
 
+## Make the next story
+
+Each story ends with the New Story bar on the green bottom edge of its card, under **Next story** on phones. It starts with the choices of the story just read: its topic, level, reading length, text type, tone, point of view, sentence variety, and model; a choice an older story does not record starts at its default. So **Generate New Story** makes another story like it in one click, and a chip or **Options** changes one setting first. The × in the bar clears the topic. Edits here do not change the New Story draft or Settings.
+
+With the same topic, the request also holds the story just read and asks for a clearly different one: new characters, situation, and ending, or, for texts without a plot such as essays, biographies, and instructions, another side of the topic (another topic when none is set). With a new topic, the last story is not sent.
+
+While Gemini writes, darker ink fills the green edge from the left and **Cancel** stops the request and saves nothing; with reduced motion on, the edge is dark at once. Leaving the story also cancels it. The new story opens when it is ready. A missing key, being offline, a failed request, and full storage are handled as on New Story, with the message inside the green edge.
+
 ## Reading level check
 
 The reading level check (`/level-check`) shows three short sets of words, and the reader ticks every word they know; unticked words count as unknown. The first set samples every band A1–C2 of the bundled CEFR data with two words each, plus four made-up words. Each later set is tuned by all answers so far. It probes the two bands where the reader's level seems to change, meaning the current suggestion and the band above it (A1–A2 or C1–C2 at the ends), with four unseen words each plus four more made-up words. Each band's share of known words is corrected for guessing as (hits − made-up tick rate) / (1 − made-up tick rate). The suggested level is the highest band reached at 80% or more without a lower band falling short, or A1 if A1 itself falls short. Ticking more than a quarter of the made-up words shows a warning. **Use *level* for New Story** changes only the New Story draft's level, keeping its topic, text type (when the level offers it), style, length, and model. An optional checkbox also saves the level as the Settings default.
@@ -100,7 +108,7 @@ In **Settings**:
 2. Paste a [Gemini API key](https://aistudio.google.com/apikey) from Google AI Studio.
 3. Optionally change the model (default `gemini-3.1-flash-lite`).
 
-Without a key, **Generate Story** on New Story opens a dialog that explains how to get a key and how it is stored, with the same **Remember key on this device** choice. Saving it there works like saving it in Settings and then generates with your current choices; offline, it saves the key without generating.
+Without a key, **Generate Story** on New Story, or **Generate New Story** after a story, opens a dialog that explains how to get a key and how it is stored, with the same **Remember key on this device** choice. Saving it there works like saving it in Settings and then generates with your current choices; offline, it saves the key without generating.
 
 By default the key is remembered in this browser's `localStorage`, in its own entry separate from other settings (keys saved by earlier versions move there automatically). Turn off **Remember key on this device** to keep it in memory only: reloading, updating the app, or closing the tab then forgets it. **Forget key** removes it from both places and keeps your other settings and stories. The key is sent only to Google's Gemini API at `https://generativelanguage.googleapis.com/v1beta` when you generate a story. Any other API base URL is refused before the key is attached, and redirects are treated as failures. Development builds (`npm run dev`) also accept loopback addresses such as `http://127.0.0.1:5175/v1beta` for the local fixture. Use a key dedicated to this app, restrict it to the Gemini API and, if you host the app publicly, to your site's HTTP referrer, and set a billing alert or spending limit in Google Cloud. These reduce misuse but are not guarantees; delete the key in Google AI Studio if it may have been exposed.
 
