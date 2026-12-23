@@ -10,8 +10,8 @@ export const READING_FONT_LABELS: Record<ReadingFont, string> = {
 }
 
 export const READING_FONT_STACKS: Record<ReadingFont, string> = {
-  serif: "Georgia, 'Times New Roman', serif",
-  sans: 'system-ui, sans-serif',
+  serif: 'var(--era-font-reading)',
+  sans: 'var(--era-font-ui)',
   mono: 'ui-monospace, Menlo, monospace',
 }
 

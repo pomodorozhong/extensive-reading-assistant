@@ -7,6 +7,8 @@ import { LibraryUnavailable } from './components/LibraryUnavailable.tsx'
 import { LibraryUnavailableError, openIndexedDbStore } from './lib/indexeddb-store.ts'
 import { mergeOldTabSaves, setLibraryStore } from './lib/storage.ts'
 import '@radix-ui/themes/styles.css'
+import './theme/fonts.css'
+import './theme/tokens.css'
 import './index.css'
 
 // Pages read the library synchronously, so it is loaded (and moved from localStorage the first time)
@@ -26,7 +28,7 @@ try {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Theme appearance="light" accentColor="blue" radius="medium" scaling="100%">
+    <Theme appearance="light" accentColor="jade" grayColor="sage" radius="full" scaling="100%">
       {libraryOpened ? (
         <HashRouter>
           <App />

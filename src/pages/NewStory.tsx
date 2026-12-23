@@ -470,7 +470,7 @@ export function NewStory() {
                           key={tone ?? ANY}
                           type="button"
                           variant="soft"
-                          color={choices.tone === tone ? 'blue' : 'gray'}
+                          color={choices.tone === tone ? undefined : 'gray'}
                           size="1"
                           aria-pressed={choices.tone === tone}
                           disabled={generating}
@@ -548,7 +548,7 @@ export function NewStory() {
                   {notes.length > 0 && (
                     <Flex direction="column" gap="2">
                       {notes.map((note) => (
-                        <Callout.Root key={note} size="1" color="blue">
+                        <Callout.Root key={note} size="1">
                           <Callout.Icon>
                             <InfoCircledIcon />
                           </Callout.Icon>

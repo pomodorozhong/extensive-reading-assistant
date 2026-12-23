@@ -69,7 +69,7 @@ export function Vocabulary() {
                 {section.words.map((entry) => (
                   <Card key={entry.key}>
                     <Flex justify="between" align="start" gap="3" wrap="wrap" mb="3">
-                      <Heading as="h3" size="5">{entry.word}</Heading>
+                      <Heading as="h3" size="5" className="vocab-word">{entry.word}</Heading>
                       <Tooltip content="Unsave">
                         <IconButton
                           variant="ghost"

@@ -5,9 +5,15 @@ import { isStarterStory } from '../lib/starter-stories'
 import { TEXT_TYPE_INFO, TONE_LABELS } from '../lib/generation-options'
 import type { Story } from '../types'
 
-function Chip({ name, accent, children }: { name: string; accent?: boolean; children: ReactNode }) {
+function Chip({ name, accent, level, children }: { name: string; accent?: boolean; level?: boolean; children: ReactNode }) {
   return (
-    <Badge size="2" variant="soft" color={accent ? undefined : 'gray'} radius="full">
+    <Badge
+      size="2"
+      variant="soft"
+      color={accent ? undefined : 'gray'}
+      radius="full"
+      className={accent ? undefined : level ? 'era-tag era-tag-level' : 'era-tag'}
+    >
       <VisuallyHidden>{name}: </VisuallyHidden>
       {children}
     </Badge>
@@ -30,7 +36,7 @@ export function StoryChips({ story }: { story: Story }) {
         </Badge>
       )}
       {story.topic && !isDebugFixture(story.id) && <Chip name="Topic">{story.topic}</Chip>}
-      <Chip name="Vocabulary level">{story.level}</Chip>
+      <Chip name="Vocabulary level" level>{story.level}</Chip>
       {story.readingMinutes && <Chip name="Reading length">{story.readingMinutes} min</Chip>}
       {story.textType && <Chip name="Text type">{TEXT_TYPE_INFO[story.textType].label}</Chip>}
       {story.tone && <Chip name="Tone" accent>{TONE_LABELS[story.tone]}</Chip>}
