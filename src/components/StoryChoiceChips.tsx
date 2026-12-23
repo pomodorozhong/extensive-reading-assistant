@@ -47,7 +47,7 @@ type StoryChoiceChipsProps = {
 }
 
 /** The row of choices under the topic bar: level, length, text type, changed options, and Options. */
-export function StoryChoiceChips({ story, generating, menuPosition, optionsAlign, className }: StoryChoiceChipsProps) {
+export function StoryChoiceChips({ story, generating, menuPosition, optionsAlign = 'start', className }: StoryChoiceChipsProps) {
   const { choices, clearedTextType, updateChoices, changeLevel } = story
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [levelInfoOpen, setLevelInfoOpen] = useState(false)

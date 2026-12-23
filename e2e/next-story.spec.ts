@@ -197,3 +197,9 @@ test('focus on the topic shows a ring that stands out from the green edge', asyn
   await expect(field).toHaveCSS('outline-style', 'solid')
   await expect(field).toHaveCSS('outline-color', 'rgb(255, 255, 255)')
 })
+
+test('on New Story, Options opens from the left edge of its button', async ({ page }) => {
+  await page.goto('#/new')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await expect(page.getByRole('dialog', { name: 'Story options' })).toHaveAttribute('data-align', 'start')
+})
