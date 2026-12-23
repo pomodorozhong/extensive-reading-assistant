@@ -13,14 +13,24 @@ type GeminiKeyDialogProps = {
   isOnline: boolean
   /** Where focus returns when the dialog closes. */
   returnFocusTo: RefObject<HTMLElement | null>
+  /** The story the dialog opened from, for Settings' link back; without it, that link opens New Story. */
+  fromStoryId?: string
 }
 
 /** Asks for a Gemini key, saving it exactly as Settings does. */
-export function GeminiKeyDialog({ open, onOpenChange, onSaved, isOnline, returnFocusTo }: GeminiKeyDialogProps) {
+export function GeminiKeyDialog({
+  open,
+  onOpenChange,
+  onSaved,
+  isOnline,
+  returnFocusTo,
+  fromStoryId,
+}: GeminiKeyDialogProps) {
   const [apiKey, setApiKey] = useState('')
   const [remember, setRemember] = useState(() => loadSettings().rememberApiKey)
   const [missing, setMissing] = useState(false)
   const keyInput = useRef<HTMLInputElement>(null)
+  const settingsQuery = fromStoryId ? `from=story&story=${encodeURIComponent(fromStoryId)}` : 'from=new-story'
 
   // Each opening starts with no leftover key and Settings' current storage choice.
   function close() {
@@ -139,7 +149,7 @@ export function GeminiKeyDialog({ open, onOpenChange, onSaved, isOnline, returnF
           <Flex gap="3" mt="5" align="center" justify="between" wrap="wrap">
             <Text size="2">
               <Link asChild color="gray">
-                <RouterLink to="/settings?from=new-story">More key options in Settings</RouterLink>
+                <RouterLink to={`/settings?${settingsQuery}`}>More key options in Settings</RouterLink>
               </Link>
             </Text>
             <Flex gap="3" wrap="wrap">

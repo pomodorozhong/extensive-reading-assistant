@@ -75,6 +75,7 @@ export function NextStoryBar({ story }: { story: Story }) {
         onSaved={() => void generation.start()}
         isOnline={generation.isOnline}
         returnFocusTo={generation.generateButton}
+        fromStoryId={story.id}
       />
     </section>
   )

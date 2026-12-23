@@ -153,3 +153,13 @@ test('on a phone the bar shows its heading, and Options opens clear of the botto
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 })
+
+test('the key dialog leads to Settings and back to the story', async ({ page }) => {
+  const bar = await openStory(page)
+  await bar.getByRole('button', { name: 'Generate New Story' }).click()
+  await page.getByRole('link', { name: 'More key options in Settings' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to New Story' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to story' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: READ_STORY.title })).toBeVisible()
+})
