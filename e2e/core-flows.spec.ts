@@ -87,7 +87,7 @@ test('takes the exam after a story and sees the score', async ({ page }) => {
 
   await page.getByRole('link', { name: 'My Stories' }).last().click()
   const card = page.getByRole('link', { name: /My New Friend/ })
-  await expect(card.getByText('Read', { exact: true })).toBeVisible()
+  await expect(card.getByText('Finished', { exact: true })).toBeVisible()
   await expect(card.getByText(new RegExp(`^Exam \\d+/${total}$`))).toBeVisible()
 })
 

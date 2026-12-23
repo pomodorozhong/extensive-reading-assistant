@@ -40,7 +40,8 @@ test('generates a story after adding a key, opens it, and keeps it in My Stories
   await expect(page.getByRole('heading', { level: 1, name: 'The Lantern Boat' })).toBeVisible()
   await expect(page.locator('.story-word').getByText('boat', { exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
   await page.goto('#/stories')
-  await expect(page.getByRole('link', { name: /The Lantern Boat/ })).toBeVisible()
+  // The Continue reading card links to the story too, so match the story's own card.
+  await expect(page.getByRole('link', { name: /^The Lantern Boat/ })).toBeVisible()
 })
 
 test('a rejected key shows why and saves no story', async ({ page, consoleErrors }) => {
