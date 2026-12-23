@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, Cross2Icon } from '@radix-ui/react-icons'
+import { ArrowLeftIcon, CheckIcon, Cross2Icon } from '@radix-ui/react-icons'
 import {
   Badge,
   Button,
@@ -24,7 +24,7 @@ import { VocabularyReport } from '../components/VocabularyReport'
 import { isDebugFixture } from '../lib/debug-fixtures'
 import { lookupDefinition, preloadShards, whenIdle } from '../lib/dictionary'
 import { tagPartsOfSpeech, type PartOfSpeech } from '../lib/part-of-speech'
-import { loadProgress } from '../lib/progress'
+import { finishStory, loadProgress, saveReadingPosition } from '../lib/progress'
 import {
   READING_FONTS,
   READING_FONT_LABELS,
@@ -56,6 +56,51 @@ function useSidePanel() {
 const BOTTOM_BAR_HEIGHT = 72
 
 type WordEntry = { key: string; sample: string; index: number }
+
+// How long scrolling must pause before the reading position is saved.
+const POSITION_SAVE_DELAY = 400
+
+// A restored word sits this far below the header, so the line above it hints at what came before.
+const RESTORE_MARGIN = 16
+
+/** The first word at the top of the screen, and how far its top is below the header. */
+type Anchor = { index: number; offset: number }
+
+// The sticky header's bottom edge: words above it are hidden behind it.
+function topEdge(): number {
+  return Math.max(0, document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0)
+}
+
+/**
+ * The first word whose line ends below the header, found by binary search, since words are laid out
+ * in reading order. Past the end of the story, the last word.
+ */
+function firstVisibleWord(wordIndices: number[]): Anchor | null {
+  const edge = topEdge()
+  let low = 0
+  let high = wordIndices.length - 1
+  let found = wordIndices.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const word = document.getElementById(`word-${wordIndices[middle]}`)
+    if (!word) return null
+    if (word.getBoundingClientRect().bottom > edge) {
+      found = middle
+      high = middle - 1
+    } else {
+      low = middle + 1
+    }
+  }
+  const word = found >= 0 ? document.getElementById(`word-${wordIndices[found]}`) : null
+  return word ? { index: wordIndices[found], offset: word.getBoundingClientRect().top - edge } : null
+}
+
+/** Scroll so the word's top is `offset` pixels below the header. */
+function scrollToWord({ index, offset }: Anchor): void {
+  const word = document.getElementById(`word-${index}`)
+  if (!word) return
+  window.scrollTo({ top: Math.max(0, window.scrollY + word.getBoundingClientRect().top - topEdge() - offset) })
+}
 
 export function StoryView() {
   const { id } = useParams()
@@ -93,6 +138,14 @@ function StoryReader({ id }: { id: string | undefined }) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const tokens = useMemo(() => tokenize(story?.body ?? ''), [story?.body])
+  const wordIndices = useMemo(() => tokens.flatMap((token, index) => (token.type === 'word' ? [index] : [])), [tokens])
+  // A link from Vocabulary to one use of a word (?word=) wins over the saved position (#57).
+  const linkedWord = /^\d+$/.test(searchParams.get('word') ?? '') && tokens[Number(searchParams.get('word'))]?.type === 'word'
+  const [finished, setFinished] = useState(() => (id ? loadProgress().read.includes(id) : false))
+  const finishHeadingRef = useRef<HTMLHeadingElement>(null)
+  const justFinished = useRef(false)
+  // Where the reader is, kept as a word so a resize or zoom can bring the same text back.
+  const anchor = useRef<Anchor | null>(null)
   // Tagged on the first lookup rather than on render, since tagging a long story takes a moment.
   const partsOfSpeech = useRef<{ body: string; tags: Map<number, PartOfSpeech> } | null>(null)
   const activeToken = activeIndex === null ? undefined : tokens[activeIndex]
@@ -171,6 +224,72 @@ function StoryReader({ id }: { id: string | undefined }) {
       window.removeEventListener('resize', update)
     }
   }, [sidePanel, tokens, readingSize, readingFont])
+
+  // Open where the reader stopped, or at the top. A finished story's position was cleared.
+  useLayoutEffect(() => {
+    if (!id || linkedWord) return
+    const saved = loadProgress().positions[id]
+    const word = saved && tokens[saved.tokenIndex]?.type === 'word' ? document.getElementById(`word-${saved.tokenIndex}`) : null
+    // A word already on the first screen needs no scrolling, which keeps the title in view.
+    if (word && word.getBoundingClientRect().bottom + window.scrollY > window.innerHeight) {
+      scrollToWord({ index: saved!.tokenIndex, offset: RESTORE_MARGIN })
+    } else {
+      window.scrollTo(0, 0)
+    }
+    anchor.current = firstVisibleWord(wordIndices)
+    // These stay the same while the story is open, so this runs once, as it opens.
+  }, [id, linkedWord, tokens, wordIndices])
+
+  // Save the position once scrolling pauses, and when the page closes. Opening a story saves it too,
+  // which puts the story in progress. A visit from a Vocabulary link saves nothing, so it never moves
+  // the reader's place, and neither does reading a story already finished.
+  useEffect(() => {
+    if (!id || linkedWord || finished) return
+    const storyId = id
+    let timer: number | undefined
+    let frame = 0
+    function save() {
+      window.clearTimeout(timer)
+      timer = undefined
+      // Finished reading, or the exam, may have finished the story since this effect started.
+      if (anchor.current && !loadProgress().read.includes(storyId)) saveReadingPosition(storyId, anchor.current.index)
+    }
+    function onScroll() {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        anchor.current = firstVisibleWord(wordIndices) ?? anchor.current
+        window.clearTimeout(timer)
+        timer = window.setTimeout(save, POSITION_SAVE_DELAY)
+      })
+    }
+    save()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('pagehide', save)
+    return () => {
+      cancelAnimationFrame(frame)
+      if (timer !== undefined) save()
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [id, linkedWord, finished, wordIndices])
+
+  // A new window width or zoom rewraps the lines; bring the same word back to the same place.
+  useEffect(() => {
+    let width = window.innerWidth
+    function onResize() {
+      if (window.innerWidth === width) return
+      width = window.innerWidth
+      if (anchor.current) scrollToWord(anchor.current)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  // After Finished reading, move focus to the next steps that replaced the button.
+  useEffect(() => {
+    if (finished && justFinished.current) finishHeadingRef.current?.focus()
+  }, [finished])
 
   useLayoutEffect(() => {
     const target = searchParams.get('word')
@@ -328,6 +447,14 @@ function StoryReader({ id }: { id: string | undefined }) {
       // Look the meaning up now, so it is ready in Review mode.
       if (storyRef.current) void lookupWord(key, index, storyRef.current)
     }
+  }
+
+  function finishReading() {
+    const latest = storyRef.current
+    if (!latest) return
+    finishStory(latest.id)
+    justFinished.current = true
+    setFinished(true)
   }
 
   function changeMode(review: boolean) {
@@ -489,15 +616,22 @@ function StoryReader({ id }: { id: string | undefined }) {
         <div className="story-main">
           <article className="story-panel story-article">
             <Button asChild variant="ghost" size="1" color="gray" mb="4">
-              <Link to="/stories">
-                <ArrowLeftIcon />
-                My Stories
-              </Link>
+              {linkedWord ? (
+                <Link to="/vocabulary">
+                  <ArrowLeftIcon />
+                  Back to Vocabulary
+                </Link>
+              ) : (
+                <Link to="/stories">
+                  <ArrowLeftIcon />
+                  My Stories
+                </Link>
+              )}
             </Button>
             <Flex align="center" gap="2" wrap="wrap" mb="4">
               <StoryChips story={story} />
               {isDebugFixture(story.id) && <Badge size="2" color="amber" radius="full">Debug fixture</Badge>}
-              {loadProgress().read.includes(story.id) && <Badge size="2" color="green" radius="full">Read</Badge>}
+              {finished && <Badge size="2" color="green" radius="full">Finished</Badge>}
             </Flex>
             <Heading size={{ initial: '7', sm: '8' }} className="story-title">
               {story.title}
@@ -597,6 +731,35 @@ function StoryReader({ id }: { id: string | undefined }) {
                 )
               })}
             </div>
+            <section className="story-finish" aria-label="After reading">
+              {finished ? (
+                <>
+                  <Heading as="h2" size="4" ref={finishHeadingRef} tabIndex={-1} className="story-finish-heading">
+                    You finished this story
+                  </Heading>
+                  <Text as="p" size="2" color="gray" mt="1" mb="3">
+                    {unknownEntries.length > 0
+                      ? `What next? Review the ${wordCount} you saved, or start a new story.`
+                      : 'What next? Start a new story when you are ready.'}
+                  </Text>
+                  <Flex gap="2" wrap="wrap">
+                    <Button asChild>
+                      <Link to="/new">Start a new story</Link>
+                    </Button>
+                    {unknownEntries.length > 0 && (
+                      <Button asChild variant="outline" color="gray" highContrast>
+                        <Link to="/vocabulary">Review in Vocabulary</Link>
+                      </Button>
+                    )}
+                  </Flex>
+                </>
+              ) : (
+                <Button type="button" variant="outline" color="gray" highContrast onClick={finishReading}>
+                  <CheckIcon aria-hidden="true" />
+                  Finished reading
+                </Button>
+              )}
+            </section>
           </article>
           {/* The chips above the title show the main choices, so the full record is a debugging aid.
               A fixture's topic only labels it as debug content; it was not generated. */}

@@ -3,7 +3,9 @@ import { beforeEach, test } from 'node:test'
 import {
   BACKUP_VERSION, applyImport, buildBackup, describeBackup, isEmptyImport, parseBackup, planImport,
 } from '../src/lib/backup.ts'
-import { loadProgress, markStoryRead, saveReadingResult, saveVocabularyResult } from '../src/lib/progress.ts'
+import {
+  loadProgress, markStoryRead, saveReadingPosition, saveReadingResult, saveVocabularyResult,
+} from '../src/lib/progress.ts'
 import { STARTER_STORIES } from '../src/lib/starter-stories.ts'
 import {
   DEFAULT_SETTINGS, loadLibrary, loadStories, saveLibrary, saveSettings, updateWordExplanation, updateWordMark,
@@ -63,6 +65,7 @@ async function seedLibrary() {
   markStoryRead('kept')
   saveReadingResult(result({ type: 'reading', source: 'stories', storyId: 'kept', createdAt: '2026-11-02T00:00:00.000Z' }))
   saveVocabularyResult(result({ createdAt: '2026-11-03T00:00:00.000Z' }))
+  saveReadingPosition('starter-a2', 12, '2026-11-04T00:00:00.000Z')
 }
 
 test('a backup round-trips stories, marks, definitions, Vocabulary sources, and progress', async () => {
@@ -77,7 +80,8 @@ test('a backup round-trips stories, marks, definitions, Vocabulary sources, and 
   assert.deepEqual(loadLibrary(), before)
   assert.deepEqual(plan.summary, {
     storiesAdded: 1, storiesUpdated: 1, storiesConflicting: 0, marksAdded: 1, marksChanged: 0, definitionsAdded: 1,
-    removedSourcesAdded: 1, readAdded: 1, examResultsAdded: 2, examResultsUpdated: 0,
+    removedSourcesAdded: 1, readAdded: 1, examResultsAdded: 2, examResultsUpdated: 0, positionsAdded: 1,
+    positionsUpdated: 0,
   })
 
   // Importing the same file again changes nothing.
@@ -164,7 +168,8 @@ test('importing into a library with some of the same stories keeps what is here 
   const { library, summary } = planImport(current, backup)
   assert.deepEqual(summary, {
     storiesAdded: 1, storiesUpdated: 2, storiesConflicting: 1, marksAdded: 2, marksChanged: 1, definitionsAdded: 2,
-    removedSourcesAdded: 0, readAdded: 0, examResultsAdded: 0, examResultsUpdated: 0,
+    removedSourcesAdded: 0, readAdded: 0, examResultsAdded: 0, examResultsUpdated: 0, positionsAdded: 0,
+    positionsUpdated: 0,
   })
   const byId = Object.fromEntries(library.stories.map((item) => [item.id, item]))
   assert.deepEqual(library.stories.map((item) => item.id), ['edited', 'same', 'new'])
@@ -212,6 +217,36 @@ test('exam progress merges read stories, the newer result per story, and the lat
   assert.equal(summary.examResultsUpdated, 1)
 })
 
+test('reading positions travel in a version 2 backup, and the newer one per story wins', () => {
+  const day = (n) => `2026-11-${String(n).padStart(2, '0')}T00:00:00.000Z`
+  saveReadingPosition('a', 10, day(5))
+  const backup = JSON.parse(exported())
+  assert.equal(backup.version, 2)
+  assert.deepEqual(backup.progress.positions, { a: { tokenIndex: 10, savedAt: day(5) } })
+
+  const mine = { ...empty.progress, positions: { a: { tokenIndex: 4, savedAt: day(2) }, b: { tokenIndex: 8, savedAt: day(9) } } }
+  const theirs = { positions: { a: { tokenIndex: 40, savedAt: day(6) }, b: { tokenIndex: 1, savedAt: day(1) }, c: { tokenIndex: 3, savedAt: day(3) } } }
+  const { library, summary } = planImport(
+    { ...empty, progress: mine }, parsed(JSON.stringify({ format: 'era-backup', version: 2, progress: theirs })),
+  )
+  assert.deepEqual(library.progress.positions, {
+    a: { tokenIndex: 40, savedAt: day(6) }, b: { tokenIndex: 8, savedAt: day(9) }, c: { tokenIndex: 3, savedAt: day(3) },
+  })
+  assert.equal(summary.positionsAdded, 1)
+  assert.equal(summary.positionsUpdated, 1)
+})
+
+test('a version 1 backup, from before reading positions, imports with none', async () => {
+  const v1 = {
+    format: 'era-backup', version: 1, exportedAt: '2026-12-11T09:00:00.000Z',
+    stories: [story('old', 'An old story.')], progress: { read: ['old'], readingResults: {}, vocabularyResults: [] },
+  }
+  const backup = parsed(JSON.stringify(v1))
+  assert.deepEqual(backup.progress.positions, {})
+  await saveLibrary(applyImport(loadLibrary(), backup))
+  assert.deepEqual(loadProgress(), { read: ['old'], readingResults: {}, vocabularyResults: [], positions: {} })
+})
+
 test('an imported story keeps only the fields a story has, leaving out ones of the wrong type', () => {
   const generation = { model: 'm', temperature: 1, minWords: 100, maxWords: 200, systemPrompt: 's', userPrompt: 'u' }
   const text = JSON.stringify({
@@ -236,6 +271,8 @@ test('rejects malformed and future-version files with a clear message', async ()
     [JSON.stringify({ format: 'era-backup', version: 1, stories: [story('x', 'Hi', { wordMarks: { hi: 'maybe' } })] }), /word marks/],
     [JSON.stringify({ format: 'era-backup', version: 1, vocabulary: [{ key: 'a' }] }), /Vocabulary word 1/],
     [JSON.stringify({ format: 'era-backup', version: 1, progress: { read: [1] } }), /read stories/],
+    [JSON.stringify({ format: 'era-backup', version: 2, progress: { positions: { a: { tokenIndex: -1, savedAt: 'x' } } } }), /reading position/],
+    [JSON.stringify({ format: 'era-backup', version: 2, progress: { positions: [] } }), /reading position/],
   ]
   for (const [text, message] of cases) {
     const outcome = parseBackup(text, DEFAULT_SETTINGS)

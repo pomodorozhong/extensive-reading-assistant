@@ -28,6 +28,7 @@
     "test:reading-type": "node --test tests/reading-type.test.mjs",
     "test:backup": "node --test tests/backup.test.mjs",
     "test:storage": "node --test tests/indexeddb-store.test.mjs",
+    "test:reading-progress": "node --test tests/reading-progress.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -26,9 +26,11 @@ No test needs a Gemini key. Each test starts with empty browser storage, and the
 
 ## Verify generation without a live API
 
-Run `npm run test:backup` for backup files: a round trip, importing into a library with some of the same stories, merging exam progress, refusing malformed and future-version files, and leaving storage unchanged when a write fails.
+Run `npm run test:backup` for backup files: a round trip, importing into a library with some of the same stories, merging exam progress and reading positions, importing a version 1 file, refusing malformed and future-version files, and leaving storage unchanged when a write fails.
 
 Run `npm run test:storage` for the IndexedDB library ([`indexeddb-store.ts`](../src/lib/indexeddb-store.ts)), with [`fake-indexeddb`](https://github.com/dumbmatter/fakeIndexedDB) in Node: moving a `localStorage` library over once (also with two tabs starting together, and with `localStorage` too full for the marker until the old entries are removed), keeping `localStorage` when IndexedDB cannot open or never answers, refusing to start empty once the library has moved, writing only the records a word tap changed, discarding a refused save whole, importing a backup made before the move, merging saves that a tab still on the version before the move writes to `localStorage` afterward, and another tab's save, including one read again while this tab saves.
+
+Run `npm run test:reading-progress` for reading positions and status: progress saved before positions existed, saving and finishing a story, and which story Continue reading picks.
 
 Run `npm run test:exam` for exam question parsing, vocabulary question building, explanations, and scoring.
 
