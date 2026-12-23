@@ -59,7 +59,7 @@ To check it, run `npm run build && npm run preview` and watch the browser consol
 
 ## Word positions
 
-Saved words point back to their story by token position: each Vocabulary source stores a `tokenIndex` into the story's tokens from [`src/lib/tokenize.ts`](../src/lib/tokenize.ts), and Story View's word marks use the same positions. Changing how `tokenize` splits text shifts every stored position and breaks the links in existing data, so keep it as it is. To draw something new in a story, such as the `***` section breaks of the starter stories, handle it at render time in Story View instead of adding new token types.
+Saved words point back to their story by token position: each Vocabulary source stores a `tokenIndex` into the story's tokens from [`src/lib/tokenize.ts`](../src/lib/tokenize.ts), and Story View's word marks use the same positions. Changing how `tokenize` splits text shifts every stored position and breaks the links in existing data, so keep it as it is. To draw something new in a story, such as the `***` section breaks of the starter stories, handle it at render time in Story View instead of adding new token types. Story View also draws the punctuation touching a word together with it (`splitTouchingPunctuation`), so a line never starts with a comma or full stop.
 
 ## Text styles and panel spacing
 

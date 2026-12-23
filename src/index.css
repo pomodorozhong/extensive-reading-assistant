@@ -519,14 +519,21 @@ body {
   content: '\2022\2003\2022\2003\2022';
 }
 
+/* A word and the punctuation touching it stay on one line; a word too long for the line still wraps. */
+.story-word-group {
+  white-space: nowrap;
+}
+
 .story-word {
   max-width: 100%;
+  white-space: normal;
   overflow-wrap: anywhere;
   text-align: inherit;
   cursor: pointer;
   border-radius: 3px;
+  /* The margin cancels the padding, so the mark's extra width adds no gap before a comma or full stop. */
   padding: 0.05em 0.12em;
-  margin: 0 -0.02em;
+  margin: 0 -0.12em;
   border: 0;
   background: transparent;
   color: inherit;
