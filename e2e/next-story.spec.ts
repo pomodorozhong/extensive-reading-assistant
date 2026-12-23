@@ -189,3 +189,11 @@ test('leaving while the new story is being saved does not open it', async ({ pag
   await page.waitForTimeout(300)
   await expect(page).toHaveURL(/#\/stories$/)
 })
+
+test('focus on the topic shows a ring that stands out from the green edge', async ({ page }) => {
+  const bar = await openStory(page)
+  await bar.getByRole('textbox', { name: 'Topic (optional)' }).focus()
+  const field = bar.locator('.new-story-topic')
+  await expect(field).toHaveCSS('outline-style', 'solid')
+  await expect(field).toHaveCSS('outline-color', 'rgb(255, 255, 255)')
+})

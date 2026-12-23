@@ -632,6 +632,9 @@ body {
   background: #fff;
   color: var(--era-ink);
   box-shadow: none;
+  /* The accent focus ring would disappear into the green edge. */
+  outline-color: #fff;
+  outline-offset: 2px;
 }
 
 .next-story .new-story-spark {
@@ -655,7 +658,8 @@ body {
 }
 
 .next-story .new-story-chip-list .rt-Button:is(:hover, [data-state='open']):not(:disabled) {
-  background: rgb(255 255 255 / 25%);
+  /* Darker, not lighter: white text on a lighter green is too faint to read. */
+  background: var(--era-accent-ink);
 }
 
 .next-story .new-story-chip-list .story-chip-changed {
