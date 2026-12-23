@@ -163,3 +163,29 @@ test('the key dialog leads to Settings and back to the story', async ({ page }) 
   await page.getByRole('link', { name: 'Back to story' }).click()
   await expect(page.getByRole('heading', { level: 1, name: READ_STORY.title })).toBeVisible()
 })
+
+test('leaving while the new story is being saved does not open it', async ({ page }) => {
+  await stubGemini(page, () => ({ body: geminiText(NEXT_STORY) }))
+  await saveKey(page)
+  const bar = await openStory(page)
+  // Hold each finished save until the test releases it. A string, because the end-to-end tests are
+  // type-checked without the browser's types.
+  await page.evaluate(`(() => {
+    const held = window.__held = []
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
+      configurable: true,
+      set(handler) { this.addEventListener('complete', (event) => held.push(() => handler.call(this, event))) },
+    })
+  })()`)
+  await bar.getByRole('button', { name: 'Generate New Story' }).click()
+  await expect.poll(() => page.evaluate('window.__held.length')).toBeGreaterThan(0)
+  // Still busy until the save ends, so a second story cannot start.
+  await expect(bar.getByText('Writing your story…')).toBeVisible()
+
+  await page.evaluate("location.hash = '#/stories'")
+  await expect(page.getByRole('heading', { level: 1, name: 'My Stories' })).toBeVisible()
+  await page.evaluate('window.__held.splice(0).forEach((release) => release())')
+  // The finished story is kept, but the reader stays where they went.
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/#\/stories$/)
+})

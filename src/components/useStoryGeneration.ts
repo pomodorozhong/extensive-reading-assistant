@@ -26,6 +26,8 @@ export function useStoryGeneration({ choices, previousStory, onSaved }: {
   const [keyDialogOpen, setKeyDialogOpen] = useState(false)
   const generateButton = useRef<HTMLButtonElement>(null)
   const request = useRef<AbortController | null>(null)
+  const saving = useRef(false)
+  const left = useRef(false)
   const [isOnline, setIsOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
   )
@@ -40,8 +42,15 @@ export function useStoryGeneration({ choices, previousStory, onSaved }: {
     }
   }, [])
 
-  // Leaving the page cancels an in-flight request so it cannot save or navigate later.
-  useEffect(() => () => request.current?.abort(), [])
+  // Leaving the page cancels an in-flight request so it cannot save or navigate later. A save already
+  // under way still finishes, but does not navigate.
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+      request.current?.abort()
+    }
+  }, [])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -53,8 +62,8 @@ export function useStoryGeneration({ choices, previousStory, onSaved }: {
   }
 
   async function start() {
-    // The ref blocks a second submit before the generating state re-renders.
-    if (!navigator.onLine || request.current) {
+    // The refs block a second submit before the generating state re-renders.
+    if (!navigator.onLine || request.current || saving.current) {
       return
     }
 
@@ -76,17 +85,18 @@ export function useStoryGeneration({ choices, previousStory, onSaved }: {
       return
     }
     request.current = null
-    setGenerating(false)
 
-    if (!result.ok) {
+    if (result.ok) {
+      await saveAndOpen(createGeneratedStory(result, submitted))
+    } else {
       setError(result.message)
-      return
     }
-
-    await saveAndOpen(createGeneratedStory(result, submitted))
+    setGenerating(false)
   }
 
   function cancel() {
+    // The story has arrived and is being saved, so there is nothing left to stop.
+    if (saving.current) return
     request.current?.abort()
     request.current = null
     setGenerating(false)
@@ -95,12 +105,17 @@ export function useStoryGeneration({ choices, previousStory, onSaved }: {
   }
 
   async function saveAndOpen(story: Story) {
-    if (!(await trySaveNewStory(story))) {
+    if (saving.current) return
+    saving.current = true
+    const saved = await trySaveNewStory(story)
+    saving.current = false
+    if (!saved) {
       setUnsavedStory(story)
       setError(null)
       return
     }
     onSaved?.()
+    if (left.current) return
     navigate(`/stories/${story.id}`)
   }
 
